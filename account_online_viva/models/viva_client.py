@@ -127,9 +127,11 @@ class VivaClient:
             })
         return wallets
 
-    def _post_paged(self, path, body, page_size, page_param='Page', label='search'):
+    def _post_paged(self, path, body, page_size, page_param='Page', label='search',
+                    cap_message=None):
         """POST ``path`` page by page until a short page / 204 and return
-        all rows. Used by every Data Services search endpoint."""
+        all rows. Used by every Data Services search endpoint. Exceeding
+        MAX_PAGES raises (``cap_message`` if given) rather than truncating."""
         url = '%s%s' % (self._api_host, path)
         headers = self._headers()
         rows_all = []
@@ -154,7 +156,8 @@ class VivaClient:
             if len(rows) < page_size:
                 break
             if page >= MAX_PAGES:
-                raise VivaApiError('Viva %s exceeded %s pages; aborting.' % (label, MAX_PAGES))
+                raise VivaApiError(
+                    cap_message or 'Viva %s exceeded %s pages; aborting.' % (label, MAX_PAGES))
             page += 1
         return rows_all
 
@@ -201,52 +204,16 @@ class VivaClient:
             raise VivaApiError('Viva MT940 request failed: %s' % exc) from exc
 
     def search_transactions(self, wallet_id, date_from, date_to, page_size=500):
-        url = '%s/dataservices/v2/accounttransactions/Search' % self._api_host
         wallet_id_payload = int(wallet_id) if str(wallet_id).isdigit() else wallet_id
         body = {
             'WalletId': wallet_id_payload,
             'DateFrom': date_from.strftime('%Y-%m-%d'),
             'DateTo': date_to.strftime('%Y-%m-%d'),
         }
-        page_size = min(max(int(page_size), 1), 500)
-        headers = self._headers()  # a token failure propagates unwrapped
-        transactions = []
-        page = 1
-        while True:
-            params = {
-                'PageSize': page_size,
-                'Page': page,
-                'OrderBy': 'Ascending',
-            }
-            try:
-                resp = http_requests.post(
-                    url,
-                    headers=headers,
-                    params=params,
-                    json=body,
-                    timeout=self.timeout,
-                )
-                resp.raise_for_status()
-                # "No (more) data" is signalled by 204 No Content (empty
-                # body), so only parse JSON on a 200. totalPages is DEPRECATED
-                # in the Viva spec and must not drive pagination.
-                data = resp.json() if resp.status_code != 204 else None
-            except Exception as exc:
-                raise VivaApiError('Transaction search failed: %s' % exc) from exc
-
-            if data is None:
-                break
-            rows = data if isinstance(data, list) else pick(
-                data, 'data', 'Data', 'transactions', 'Transactions', 'Items',
-                default=None) or []
-            if not rows:
-                break
-            transactions.extend(rows)
-            if len(rows) < page_size:
-                break
-            if page >= MAX_PAGES:
-                raise VivaApiError(
-                    'Viva transaction search exceeded %s pages for wallet %s; '
-                    'aborting to avoid a partial import.' % (MAX_PAGES, wallet_id))
-            page += 1
-        return transactions
+        # "No (more) data" is signalled by 204 No Content; totalPages is
+        # DEPRECATED in the Viva spec and must not drive pagination.
+        return self._post_paged(
+            '/dataservices/v2/accounttransactions/Search', body,
+            min(max(int(page_size), 1), 500), label='transaction search',
+            cap_message='Viva transaction search exceeded %s pages for wallet %s; '
+                        'aborting to avoid a partial import.' % (MAX_PAGES, wallet_id))

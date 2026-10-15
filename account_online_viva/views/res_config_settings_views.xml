@@ -27,13 +27,13 @@
                             <field name="viva_client_secret" password="True"/>
                         </div>
                     </div>
+                    <div class="text-muted mt8">
+                        Then set <i>Bank Feeds</i> to <i>Viva.com</i> on a bank journal and enter its wallet ID.
+                    </div>
                     <div class="mt8">
-                        <button name="%(viva_setup_wizard_action)d" type="action"
-                                string="Discover Wallets" icon="oi-arrow-right" class="btn-link"
-                                groups="account.group_account_manager"/>
-                        <button name="%(viva_account_action)d" type="action"
-                                string="Viva Accounts" icon="oi-arrow-right" class="btn-link"
-                                groups="account.group_account_manager"/>
+                        <button name="action_viva_test_connection" type="object"
+                                string="Test Connection" icon="oi-arrow-right" class="btn-link"
+                                groups="account.group_account_manager" noSaveDialog="true"/>
                     </div>
                 </setting>
                 </block>

@@ -197,11 +197,20 @@ class TestVivaClient(VivaTransactionCase):
         client = VivaClient('cid', 'sec', 'production')
         with patch(
                 'odoo.addons.account_online_viva.models.viva_client.MAX_PAGES', 3):
-            with self.assertRaises(VivaApiError):
+            with self.assertRaises(VivaApiError) as ctx:
                 client.search_transactions(
                     '123', date(2026, 1, 1), date(2026, 1, 31), page_size=1)
         # One token request + exactly MAX_PAGES page requests (not endless).
         self.assertEqual(req.post.call_count, 1 + 3)
+        self.assertIn('wallet 123', str(ctx.exception))
+
+    def test_search_transactions_uses_post_paged(self):
+        with patch.object(VivaClient, '_post_paged', autospec=True, return_value=[]) as paged:
+            VivaClient('cid', 'sec', 'demo').search_transactions(
+                'W1', date(2026, 1, 1), date(2026, 1, 31))
+        args = paged.call_args.args
+        self.assertEqual(args[1], '/dataservices/v2/accounttransactions/Search')
+        self.assertEqual(args[3], 500)
 
 
 class VivaCommon(VivaTransactionCase):
@@ -571,6 +580,38 @@ class TestVivaCron(VivaCommon):
         self.assertFalse(self.account.last_error)
         self.assertFalse(self.account2.last_error)
 
+    def test_cron_skips_journal_not_fed_by_viva(self):
+        self.journal2.bank_statements_source = 'undefined'
+        client = MagicMock()
+        client.search_transactions.return_value = []
+        with patch.object(type(self.company), '_viva_get_client', return_value=client), \
+                patch.object(self.env.cr, 'commit', lambda: None):
+            self.env['viva.account']._cron_viva_fetch()
+        wallets = [c.args[0] for c in client.search_transactions.call_args_list]
+        self.assertNotIn('W2', wallets)
+        self.assertIn('W1', wallets)
+        self.assertFalse(self.account2.last_error)
+
+    def test_cron_resumes_after_source_switched_back(self):
+        self.account2.last_successful_to = date(2026, 3, 10)
+        self.journal2.bank_statements_source = 'undefined'
+        client = MagicMock()
+        client.search_transactions.return_value = []
+        with patch.object(type(self.company), '_viva_get_client', return_value=client), \
+                patch.object(self.env.cr, 'commit', lambda: None):
+            self.env['viva.account']._cron_viva_fetch()
+            self.journal2.bank_statements_source = 'viva'
+            self.env['viva.account']._cron_viva_fetch()
+        w2 = [c.args for c in client.search_transactions.call_args_list if c.args[0] == 'W2']
+        self.assertEqual(len(w2), 1)
+        self.assertEqual(w2[0][1], date(2026, 3, 3))  # watermark - OVERLAP_DAYS
+
+    def test_manual_fetch_on_non_viva_journal_reports_bank_feeds_error(self):
+        self.journal.bank_statements_source = 'undefined'
+        action = self.account.action_viva_fetch_now()
+        self.assertEqual(action['params']['type'], 'danger')
+        self.assertIn('Bank Feeds', self.account.last_error)
+
 
 class TestVivaManualFetch(VivaCommon):
     def setUp(self):
@@ -826,6 +867,79 @@ class TestVivaJournalIntegration(VivaCommon):
         with self.assertRaises(AccessError):
             wizard.with_user(user).action_discover()
 
+    def test_wallet_on_journal_reactivates_archived_account(self):
+        self.account.write({'last_successful_to': date(2026, 4, 1)})
+        self.account.active = False
+        self.journal.invalidate_recordset(['viva_account_id', 'viva_wallet_id'])
+        self.assertFalse(self.journal.viva_account_id)
+        self.journal.viva_wallet_id = 'W1'
+        self.assertTrue(self.account.active)
+        self.assertEqual(self.account.wallet_id, 'W1')
+        self.assertEqual(self.account.last_successful_to, date(2026, 4, 1))
+        self.assertEqual(self.journal.viva_account_id, self.account)
+        self.assertEqual(self.env['viva.account'].with_context(active_test=False).search_count(
+            [('journal_id', '=', self.journal.id)]), 1)
+        self.assertIn('re-activated', self.account.message_ids[0].body)
+
+    def test_different_wallet_on_archived_account_restarts_sync(self):
+        # The old wallet's watermark would skip the new wallet's history.
+        self.account.write({'last_successful_to': date(2026, 4, 1)})
+        self.account.active = False
+        self.journal.invalidate_recordset(['viva_account_id', 'viva_wallet_id'])
+        self.journal.viva_wallet_id = 'W1-renewed'
+        self.assertTrue(self.account.active)
+        self.assertEqual(self.account.wallet_id, 'W1-renewed')
+        self.assertFalse(self.account.last_successful_to)
+
+    def test_different_wallet_on_active_account_restarts_sync(self):
+        self.account.write({'last_successful_to': date(2026, 4, 1)})
+        self.journal.viva_wallet_id = 'W1-other'
+        self.assertEqual(self.account.wallet_id, 'W1-other')
+        self.assertFalse(self.account.last_successful_to)
+
+    def test_test_connection_button_skips_save_dialog(self):
+        # A dirty settings form otherwise asks Save/Discard and never runs the
+        # button with the edited credentials.
+        from lxml import etree
+        arch = self.env['res.config.settings'].get_views([(False, 'form')])['views']['form']['arch']
+        button = etree.fromstring(arch).xpath("//button[@name='action_viva_test_connection']")
+        self.assertTrue(button)
+        self.assertEqual(button[0].get('noSaveDialog'), 'true')
+
+    def test_journal_change_blocked_after_sync(self):
+        other = self.env['account.journal'].create(
+            {'name': 'Other', 'type': 'bank', 'code': 'VIVO'})
+        self.account.last_successful_to = date(2026, 4, 1)
+        with self.assertRaises(OdooUserError):
+            self.account.journal_id = other
+
+    def test_journal_change_allowed_before_sync(self):
+        other = self.env['account.journal'].create(
+            {'name': 'Other2', 'type': 'bank', 'code': 'VIVQ'})
+        self.account.journal_id = other
+        self.assertEqual(self.account.journal_id, other)
+
+    def test_journal_reset_sync_delegates(self):
+        self.account.write({'last_successful_to': date(2026, 4, 1), 'last_error': 'boom'})
+        self.journal.action_viva_reset_sync()
+        self.assertFalse(self.account.last_successful_to)
+
+    def test_journal_open_settings_targets_journal_form(self):
+        action = self.journal.action_viva_open_journal_settings()
+        self.assertEqual((action['res_model'], action['res_id']),
+                         ('account.journal', self.journal.id))
+
+    def test_viva_accounts_menu_is_debug_only(self):
+        # Upgraded databases too: <menuitem groups> only links groups, so
+        # the pre-1.4.0 manager group must be unlinked explicitly.
+        menu = self.env.ref('account_online_viva.viva_account_menu')
+        self.assertEqual(menu.group_ids, self.env.ref('base.group_no_one'))
+
+    def test_views_render_for_viva_journal(self):
+        self.env['account.journal'].get_views([(False, 'form'), (False, 'kanban')])
+        self.env['viva.account'].get_views([(False, 'form'), (False, 'list')])
+        self.env['viva.fetch.wizard'].get_views([(False, 'form')])
+
 
 class TestVivaCronCredentials(VivaCommon):
     @mute_logger('odoo.addons.account_online_viva.models.viva_account')
@@ -884,6 +998,17 @@ class TestVivaTransactionSemantics(VivaCommon):
             lines = self.account._viva_sync_one(
                 date_from=date(2026, 1, 1), date_to=date(2026, 3, 31))
         self.assertEqual(len(lines), 1)
+
+    def test_subtype_label_is_plain_str(self):
+        label = self.env['viva.account']._viva_subtype_label(83)
+        self.assertIs(type(label), str)
+        self.assertEqual(label, 'Card payments clearance')
+
+    def test_subtype_label_translates_with_env_language(self):
+        # The lazy label must find the env's language, not log
+        # "no translation language detected".
+        with self.assertNoLogs('odoo.tools.translate', level='WARNING'):
+            self.env['viva.account']._viva_subtype_label(83)
 
     def test_labels_use_subtype_names(self):
         fee = self.account._viva_map_transaction(
@@ -1077,6 +1202,40 @@ class TestVivaEnrichment(VivaCommon):
         self.assertFalse(self.env['account.bank.statement.line'].search([
             ('journal_id', '=', self.journal.id), ('viva_transaction_id', '=', 'opening-balance')]))
 
+    def _openings(self):
+        return self.env['account.bank.statement.line'].search_count([
+            ('journal_id', '=', self.journal.id),
+            ('viva_transaction_id', '=', 'opening-balance')])
+
+    def test_wizard_backfill_books_no_opening_then_automatic_run_does(self):
+        statements = {date(2026, 7, 31): ':62F:C260731EUR50,00\n-}'}
+        client = self._client(
+            [{'accountTransactionId': 'B1', 'typeId': 20, 'subTypeId': 83, 'amount': 10.0,
+              'created': '2026-08-05T10:00:00+03:00', 'currencyCode': 978}],
+            mt940=lambda day: statements.get(day))
+        self._sync(client, update_watermark=False)  # backfill path
+        self.assertEqual(self._openings(), 0)
+        with patch.object(type(self.account), '_viva_get_client', return_value=client):
+            # automatic: the window starts at sync_start_date
+            self.account._viva_sync_one(date_to=date(2026, 9, 4))
+        opening = self.env['account.bank.statement.line'].search([
+            ('journal_id', '=', self.journal.id),
+            ('viva_transaction_id', '=', 'opening-balance')])
+        self.assertEqual(len(opening), 1)
+        self.assertEqual(opening.date, date(2026, 7, 31))  # sync_start_date - 1
+        with patch.object(type(self.account), '_viva_get_client', return_value=client):
+            self.account._viva_sync_one(date_to=date(2026, 9, 4))
+        self.assertEqual(self._openings(), 1)
+
+    def test_reset_sync_does_not_book_second_opening(self):
+        statements = {date(2026, 7, 31): ':62F:C260731EUR50,00\n-}'}
+        client = self._client([], mt940=lambda day: statements.get(day))
+        self._sync(client)
+        self.assertEqual(self._openings(), 1)
+        self.account.action_viva_reset_sync()
+        self._sync(client)
+        self.assertEqual(self._openings(), 1)
+
 
 class TestVivaClientFeeds(VivaTransactionCase):
     @patch(VIVA_PATH)
@@ -1116,3 +1275,152 @@ class TestVivaClientFeeds(VivaTransactionCase):
         self.assertEqual(client.mt940(date(2026, 7, 31)), ':62F:C260731EUR1,00')
         self.assertIsNone(client.mt940(date(2026, 7, 30)))
         self.assertEqual(req.get.call_args_list[0][1]['params'], {'ReportDate': '2026-07-31'})
+
+
+class TestVivaGroups(VivaCommon):
+    """Basic-or-manager fallback (1.4.0): Community never grants
+    group_account_basic to accounting managers."""
+
+    def setUp(self):
+        super().setUp()
+        self.company.viva_client_id = 'cid'
+        self.company.sudo().viva_client_secret = 'sec'
+        self.account.sync_start_date = date(2026, 1, 1)
+
+    def _manager_without_basic(self):
+        user = self.env['res.users'].create({
+            'name': 'Mgr', 'login': 'viva_mgr_only',
+            'group_ids': [(6, 0, [self.env.ref('account.group_account_manager').id])]})
+        if user.has_group('account.group_account_basic'):
+            self.skipTest('group_account_manager implies basic on this edition')
+        return user
+
+    def test_manager_without_basic_can_fetch_now(self):
+        user = self._manager_without_basic()
+        client = MagicMock()
+        client.search_transactions.return_value = [
+            {'accountTransactionId': 'G1', 'amount': -1.0, 'valueDate': '2026-03-01',
+             'counterPart': 'X', 'currencyCode': 978}]
+        with patch.object(type(self.account), '_viva_get_client', return_value=client):
+            self.account.with_user(user).action_viva_fetch_now()
+        self.assertTrue(self.env['account.bank.statement.line'].search_count(
+            [('viva_transaction_id', '=', 'G1')]))
+
+    def test_manager_without_basic_can_use_wizard(self):
+        user = self._manager_without_basic()
+        wizard = self.env['viva.fetch.wizard'].with_user(user).create({
+            'viva_account_id': self.account.id,
+            'date_from': date(2026, 2, 1), 'date_to': date(2026, 2, 28)})
+        with patch.object(type(self.account), '_viva_sync_one') as sync, \
+                patch.object(type(self.account), '_viva_reconcile_action', return_value={}):
+            wizard.action_fetch()
+        sync.assert_called_once()
+
+    def test_invoicing_user_cannot_fetch(self):
+        user = self.env['res.users'].create({
+            'name': 'Inv', 'login': 'viva_invoice_only',
+            'group_ids': [(6, 0, [self.env.ref('account.group_account_invoice').id])]})
+        with self.assertRaises(AccessError):
+            self.account.with_user(user).action_viva_fetch_now()
+
+
+class TestVivaManualFailure(VivaCommon):
+    """A failed manual fetch is recorded on the account and reported with a
+    notification instead of an error dialog (1.4.0)."""
+
+    def setUp(self):
+        super().setUp()
+        self.company.viva_client_id = 'cid'
+        self.company.sudo().viva_client_secret = 'sec'
+        self.account.sync_start_date = date(2026, 1, 1)
+        self.account.last_successful_to = date(2026, 3, 1)
+
+    def _failing_client(self):
+        client = MagicMock()
+        client.search_transactions.side_effect = VivaApiError('Viva down')
+        return patch.object(type(self.account), '_viva_get_client', return_value=client)
+
+    def test_fetch_now_failure_returns_notification_and_records_error(self):
+        notes_before = len(self.account.message_ids)
+        with self._failing_client():
+            action = self.account.action_viva_fetch_now()
+        self.assertEqual(action['tag'], 'display_notification')
+        self.assertEqual(action['params']['type'], 'danger')
+        self.assertTrue(action['params']['sticky'])
+        self.assertEqual(action['params']['next'],
+                         {'type': 'ir.actions.client', 'tag': 'soft_reload'})
+        self.assertIn('Viva down', action['params']['message'])
+        self.assertIn('Viva down', self.account.last_error)
+        self.assertEqual(self.account.last_successful_to, date(2026, 3, 1))
+        self.assertGreater(len(self.account.message_ids), notes_before)
+        self.assertFalse(self.env['account.bank.statement.line'].search_count(
+            [('journal_id', '=', self.journal.id)]))
+
+    def test_wizard_failure_returns_notification(self):
+        wizard = self.env['viva.fetch.wizard'].create({
+            'viva_account_id': self.account.id,
+            'date_from': date(2026, 2, 1), 'date_to': date(2026, 2, 28)})
+        with self._failing_client():
+            action = wizard.action_fetch()
+        self.assertEqual(action['params']['type'], 'danger')
+        self.assertIn('Viva down', self.account.last_error)
+
+    def test_wizard_inverted_dates_raise_without_recording(self):
+        wizard = self.env['viva.fetch.wizard'].create({
+            'viva_account_id': self.account.id,
+            'date_from': date(2026, 3, 1), 'date_to': date(2026, 2, 1)})
+        with self.assertRaises(OdooUserError):
+            wizard.action_fetch()
+        self.assertFalse(self.account.last_error)
+
+    def test_lock_contention_still_raises(self):
+        from odoo.addons.account_online_viva.models.viva_account import VivaLockedError
+        with patch.object(type(self.account), '_viva_lock',
+                          side_effect=VivaLockedError('busy')):
+            with self.assertRaises(VivaLockedError):
+                self.account.action_viva_fetch_now()
+
+
+class TestVivaTestConnection(VivaTransactionCase):
+    """Settings › Viva.com › Test Connection (1.4.0)."""
+
+    TOKEN = 'odoo.addons.account_online_viva.models.viva_client.VivaClient._token'
+
+    def _settings(self, **vals):
+        return self.env['res.config.settings'].create(vals)
+
+    def test_success(self):
+        self.env.company.sudo().write({'viva_client_id': 'cid', 'viva_client_secret': 'sec'})
+        with patch(self.TOKEN, return_value='tok'):
+            action = self._settings().action_viva_test_connection()
+        self.assertEqual(action['tag'], 'display_notification')
+        self.assertEqual(action['params']['type'], 'success')
+
+    def test_missing_credentials_warns(self):
+        self.env.company.sudo().write({'viva_client_id': False, 'viva_client_secret': False})
+        with patch(self.TOKEN) as token:
+            action = self._settings().action_viva_test_connection()
+        self.assertEqual(action['params']['type'], 'warning')
+        token.assert_not_called()
+
+    def test_api_error_is_sticky_danger(self):
+        self.env.company.sudo().write({'viva_client_id': 'cid', 'viva_client_secret': 'sec'})
+        with patch(self.TOKEN, side_effect=VivaApiError('OAuth token request failed: 401')):
+            action = self._settings().action_viva_test_connection()
+        self.assertEqual((action['params']['type'], action['params']['sticky']), ('danger', True))
+        self.assertIn('401', action['params']['message'])
+
+    def test_uses_unsaved_client_id(self):
+        self.env.company.sudo().write({'viva_client_id': 'old', 'viva_client_secret': 'sec'})
+        seen = []
+        with patch(self.TOKEN, autospec=True,
+                   side_effect=lambda client, *a, **k: seen.append(client.client_id) or 'tok'):
+            self._settings(viva_client_id='edited').action_viva_test_connection()
+        self.assertEqual(seen, ['edited'])
+
+    def test_non_manager_denied(self):
+        user = self.env['res.users'].create({
+            'name': 'B', 'login': 'viva_basic_tc',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
+        with self.assertRaises(AccessError):
+            self._settings().with_user(user).action_viva_test_connection()

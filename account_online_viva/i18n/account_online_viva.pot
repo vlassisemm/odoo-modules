@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0+e\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-04 06:34+0000\n"
-"PO-Revision-Date: 2026-09-04 06:34+0000\n"
+"POT-Creation-Date: 2026-10-15 20:33+0000\n"
+"PO-Revision-Date: 2026-10-15 20:33+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -30,8 +30,18 @@ msgid "%s (refund)"
 msgstr ""
 
 #. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "3G subscription"
+msgstr ""
+
+#. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
+msgid "<i class=\"fa fa-exclamation-triangle me-1\" title=\"Last fetch failed\"/>"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
 msgid "<i class=\"fa fa-exclamation-triangle me-1\"/>Last fetch failed"
 msgstr ""
 
@@ -41,23 +51,18 @@ msgid "<i class=\"fa fa-refresh me-1\"/>Fetch Transactions"
 msgstr ""
 
 #. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
-msgid "<i class=\"oi oi-arrow-right me-2\"/>Fetch Date Range"
-msgstr ""
-
-#. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
-msgid "<i class=\"oi oi-arrow-right me-2\"/>Fetch Transactions"
-msgstr ""
-
-#. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
-msgid "<i class=\"oi oi-arrow-right me-2\"/>Viva Account"
-msgstr ""
-
-#. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid "<span class=\"o_stat_text\">Journal</span>"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
+msgid "<span role=\"separator\">Viva.com</span>"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.viva_fetch_wizard_form
+msgid "<span>→</span>"
 msgstr ""
 
 #. module: account_online_viva
@@ -82,8 +87,20 @@ msgid "A sync for this Viva account is already running."
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "ATM withdrawal"
+msgstr ""
+
+#. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__iban
 msgid "Account Number"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Account maintenance fee"
 msgstr ""
 
 #. module: account_online_viva
@@ -114,6 +131,30 @@ msgstr ""
 #. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__activity_type_icon
 msgid "Activity Type Icon"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "AliPay clearance"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "AliPay commission"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Alternative payments clearance"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Alternative payments commission"
 msgstr ""
 
 #. module: account_online_viva
@@ -151,7 +192,25 @@ msgstr ""
 #. module: account_online_viva
 #. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Bill payment fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
 msgid "Card commission"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Card order fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Card payment received"
 msgstr ""
 
 #. module: account_online_viva
@@ -163,13 +222,103 @@ msgstr ""
 #. module: account_online_viva
 #. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Card payout fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
 msgid "Card purchase"
 msgstr ""
 
 #. module: account_online_viva
 #. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Card purchase with cashback"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Card refund"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
 msgid "Card refund clearance"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Card top-up"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Card top-up fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Cash advance disbursement"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Cash advance repayment"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Cash commission"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Cash disbursement"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Cash top-up"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Cash top-up fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Chargeback fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Clearance (DIAS)"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Clearance (cash)"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Clearance (other)"
 msgstr ""
 
 #. module: account_online_viva
@@ -206,6 +355,12 @@ msgstr ""
 
 #. module: account_online_viva
 #. odoo-python
+#: code:addons/account_online_viva/models/res_config_settings.py:0
+msgid "Connected to Viva (%s)."
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
 #: code:addons/account_online_viva/wizard/viva_setup_wizard.py:0
 msgid ""
 "Could not list Viva wallets: %(error)s\n"
@@ -233,6 +388,24 @@ msgid "Currency"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "DIAS commission"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "DIAS payment received"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "DIAS top-up fee"
+msgstr ""
+
+#. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_fetch_wizard__date_from
 msgid "Date From"
 msgstr ""
@@ -248,6 +421,12 @@ msgid "Demo"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Device subscription"
+msgstr ""
+
+#. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_fetch_wizard_form
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_setup_wizard_form
 msgid "Discard"
@@ -260,7 +439,6 @@ msgid "Discover Viva Wallets"
 msgstr ""
 
 #. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.res_config_settings_view_form_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_setup_wizard_form
 msgid "Discover Wallets"
 msgstr ""
@@ -297,11 +475,24 @@ msgid ""
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/res_config_settings.py:0
+msgid "Enter the Viva Client ID and Client Secret first."
+msgstr ""
+
+#. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.res_config_settings_view_form_viva
 msgid "Environment"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Express card order fee"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid "Fetch Date Range"
 msgstr ""
@@ -346,13 +537,26 @@ msgid "Font awesome icon e.g. fa-tasks"
 msgstr ""
 
 #. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.viva_fetch_wizard_form
-msgid "From"
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Funds confiscation"
 msgstr ""
 
 #. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__has_message
 msgid "Has Message"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "IBAN payout fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "IBAN transfer received"
 msgstr ""
 
 #. module: account_online_viva
@@ -364,6 +568,18 @@ msgstr ""
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_fetch_wizard__id
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_setup_wizard__id
 msgid "ID"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "IRIS purchase"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "ISV acquiring commission"
 msgstr ""
 
 #. module: account_online_viva
@@ -406,6 +622,12 @@ msgid "Is Follower"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Issuing partner settlement"
+msgstr ""
+
+#. module: account_online_viva
 #: model:ir.model,name:account_online_viva.model_account_journal
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__journal_id
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_search
@@ -433,6 +655,42 @@ msgid "Last Updated on"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Manual IBAN transfer fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Manual adjustment"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Manual chargeback"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Manual deposit via bank transfer"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Manual fee adjustment"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Manual transfer to IBAN"
+msgstr ""
+
+#. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__message_has_error
 msgid "Message Delivery error"
 msgstr ""
@@ -440,6 +698,12 @@ msgstr ""
 #. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__message_ids
 msgid "Messages"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Minimum clearing fee"
 msgstr ""
 
 #. module: account_online_viva
@@ -488,10 +752,22 @@ msgid "Number of messages with delivery error"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Obligation captured"
+msgstr ""
+
+#. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_setup_wizard_form
 msgid ""
 "Odoo will validate the Viva credentials and create a bank journal\n"
 "                    and a Viva account for every wallet that is not connected yet."
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "On-demand clearance fee"
 msgstr ""
 
 #. module: account_online_viva
@@ -507,8 +783,9 @@ msgid "Only accounting managers can reset a Viva sync."
 msgstr ""
 
 #. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
-msgid "Open the Viva account to see the error"
+#. odoo-python
+#: code:addons/account_online_viva/models/res_config_settings.py:0
+msgid "Only accounting managers can test the Viva connection."
 msgstr ""
 
 #. module: account_online_viva
@@ -526,11 +803,101 @@ msgid "Opening statement: first synchronization"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "POS terminal subscription"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Package subscription"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "PayPal processing fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Payconiq clearance"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Payconiq commission"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.viva_fetch_wizard_form
+msgid "Period"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Platform amount clearance"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Platform amount settlement"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Platform fee clearance"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Platform fee settlement"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Prepayment loan disbursement"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Prepayment loan instalment"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Pricing cashback"
+msgstr ""
+
+#. module: account_online_viva
 #: model:ir.model.fields.selection,name:account_online_viva.selection__res_company__viva_environment__production
 msgid "Production"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Reseller fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Reseller fee clearance"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid "Reset Sync"
 msgstr ""
@@ -541,16 +908,33 @@ msgid "Responsible User"
 msgstr ""
 
 #. module: account_online_viva
-#: model_terms:ir.actions.act_window,help:account_online_viva.viva_account_action
-msgid ""
-"Run <i>Discover Wallets</i> from Accounting Settings to create one per wallet,\n"
-"                or set the Viva wallet under <i>Bank Feeds</i> on a bank journal.\n"
-"                Transactions are then fetched every 12 hours and land in the journal, ready for reconciliation."
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "SEPA direct debit"
 msgstr ""
 
 #. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__message_has_sms_error
 msgid "SMS Delivery error"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Sales commission"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.actions.act_window,help:account_online_viva.viva_account_action
+msgid ""
+"Set <i>Bank Feeds</i> to <i>Viva.com</i> on a bank journal and enter its wallet ID.\n"
+"                Transactions are then fetched every 12 hours and land in the journal, ready for reconciliation."
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Set Bank Feeds to Viva.com on journal %s first."
 msgstr ""
 
 #. module: account_online_viva
@@ -563,6 +947,24 @@ msgstr ""
 #. odoo-python
 #: code:addons/account_online_viva/models/account_journal.py:0
 msgid "Set the Viva wallet on this journal before fetching transactions."
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Smart Money service fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Smart Money top-up"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Smart Money voucher issued"
 msgstr ""
 
 #. module: account_online_viva
@@ -587,6 +989,17 @@ msgstr ""
 #. module: account_online_viva
 #. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Termination fee"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.res_config_settings_view_form_viva
+msgid "Test Connection"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
 msgid "The Viva fetch window is empty: %(date_from)s is after %(date_to)s."
 msgstr ""
 
@@ -596,10 +1009,32 @@ msgid "The currency used to enter statement"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid ""
+"The journal of a Viva account cannot be changed after its first sync. "
+"Archive it and connect the new journal instead."
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid ""
 "The next fetch will restart from the earliest import date. Already imported "
 "transactions are never duplicated. Continue?"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/wizard/viva_fetch_wizard.py:0
+msgid "The start date must be on or before the end date."
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.res_config_settings_view_form_viva
+msgid ""
+"Then set <i>Bank Feeds</i> to <i>Viva.com</i> on a bank journal and enter "
+"its wallet ID."
 msgstr ""
 
 #. module: account_online_viva
@@ -608,8 +1043,15 @@ msgid "This Viva transaction was already imported in this journal."
 msgstr ""
 
 #. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.viva_fetch_wizard_form
-msgid "To"
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Transfer to IBAN"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Transfer to card"
 msgstr ""
 
 #. module: account_online_viva
@@ -645,7 +1087,6 @@ msgstr ""
 #: code:addons/account_online_viva/wizard/viva_setup_wizard.py:0
 #: model:ir.actions.act_window,name:account_online_viva.viva_account_action
 #: model:ir.ui.menu,name:account_online_viva.viva_account_menu
-#: model_terms:ir.ui.view,arch_db:account_online_viva.res_config_settings_view_form_viva
 msgid "Viva Accounts"
 msgstr ""
 
@@ -706,8 +1147,20 @@ msgstr ""
 
 #. module: account_online_viva
 #. odoo-python
+#: code:addons/account_online_viva/models/account_journal.py:0
+msgid "Viva connection re-activated."
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
 msgid "Viva credentials are not configured for company %s."
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Viva fetch failed"
 msgstr ""
 
 #. module: account_online_viva
@@ -738,7 +1191,14 @@ msgstr ""
 
 #. module: account_online_viva
 #. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Viva wallet changed to %s: the next fetch restarts from %s."
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
 #: code:addons/account_online_viva/models/account_journal.py:0
+#: code:addons/account_online_viva/models/res_config_settings.py:0
 #: model_terms:ir.ui.view,arch_db:account_online_viva.res_config_settings_view_form_viva
 msgid "Viva.com"
 msgstr ""
@@ -749,8 +1209,56 @@ msgid "Viva: fetch bank transactions"
 msgstr ""
 
 #. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Voucher top-up"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Voucher top-up fee"
+msgstr ""
+
+#. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__wallet_id
 msgid "Wallet"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Wallet charge"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Wallet charge fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Wallet commission"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Wallet payments clearance"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Wallet refund"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
+msgid "Wallet transfer"
 msgstr ""
 
 #. module: account_online_viva
@@ -766,7 +1274,12 @@ msgstr ""
 #. module: account_online_viva
 #. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
-#: code:addons/account_online_viva/wizard/viva_fetch_wizard.py:0
+msgid "Withdrawal fee"
+msgstr ""
+
+#. module: account_online_viva
+#. odoo-python
+#: code:addons/account_online_viva/models/viva_account.py:0
 msgid "You are not allowed to fetch Viva transactions."
 msgstr ""
 

@@ -8,10 +8,12 @@ from psycopg2 import errors as pg_errors
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools.translate import LazyTranslate
 
 from .viva_client import VivaApiError, pick
 
 _logger = logging.getLogger(__name__)
+_lt = LazyTranslate(__name__)
 BATCH = 100
 OVERLAP_DAYS = 7
 
@@ -43,41 +45,41 @@ MT940_CLOSING_RE = re.compile(r':62F:([CD])(\d{6})([A-Z]{3})([\d.,]+)')
 
 # subTypeId -> human label (Viva "Account transaction created" webhook docs).
 SUBTYPE_LABELS = {
-    2: 'Chargeback fee', 3: 'Card payout fee', 4: 'IBAN payout fee',
-    5: 'Sales commission', 6: 'Cash top-up fee', 7: 'DIAS top-up fee',
-    8: 'Card top-up fee', 9: 'Voucher top-up fee', 10: 'Wallet charge fee',
-    11: 'Cash commission', 12: 'DIAS commission', 13: 'Card commission',
-    14: 'Wallet commission', 15: 'AliPay commission',
-    16: 'On-demand clearance fee', 18: 'Withdrawal fee',
-    19: 'Alternative payments commission',
-    20: 'Cash top-up', 21: 'DIAS payment received', 22: 'Card top-up',
-    23: 'Voucher top-up', 24: 'Smart Money top-up', 25: 'IBAN transfer received',
-    30: 'Transfer to IBAN', 31: 'Transfer to card', 32: 'SEPA direct debit',
-    80: 'Clearance (other)', 81: 'Clearance (cash)', 82: 'Clearance (DIAS)',
-    83: 'Card payments clearance', 84: 'Wallet payments clearance',
-    85: 'Reseller fee clearance', 86: 'AliPay clearance',
-    87: 'Alternative payments clearance', 88: 'Payconiq clearance',
-    100: 'Card purchase', 104: 'Card purchase with cashback',
-    108: 'ATM withdrawal', 112: 'Cash disbursement', 116: 'Card refund',
-    117: 'Card payment received', 130: 'Payconiq commission',
-    140: 'Wallet transfer', 141: 'Wallet charge', 142: 'Wallet refund',
-    146: 'Manual adjustment', 149: 'Funds confiscation',
-    150: 'Smart Money voucher issued', 151: 'Smart Money service fee',
-    152: 'Device subscription', 154: 'Package subscription',
-    156: 'Pricing cashback', 159: 'Obligation captured',
-    160: 'Issuing partner settlement', 164: 'Manual transfer to IBAN',
-    165: 'Manual IBAN transfer fee', 166: 'Manual adjustment',
-    167: 'Manual fee adjustment', 168: 'Manual deposit via bank transfer',
-    169: 'Manual chargeback', 170: 'POS terminal subscription',
-    171: '3G subscription', 176: 'Card order fee', 177: 'Express card order fee',
-    178: 'Reseller fee', 179: 'Account maintenance fee', 180: 'Bill payment fee',
-    181: 'Termination fee', 182: 'Minimum clearing fee',
-    183: 'ISV acquiring commission', 184: 'PayPal processing fee',
-    190: 'Prepayment loan disbursement', 191: 'Prepayment loan instalment',
-    192: 'Cash advance disbursement', 193: 'Cash advance repayment',
-    197: 'IRIS purchase', 200: 'Platform amount settlement',
-    201: 'Platform fee settlement', 202: 'Platform amount clearance',
-    203: 'Platform fee clearance',
+    2: _lt('Chargeback fee'), 3: _lt('Card payout fee'), 4: _lt('IBAN payout fee'),
+    5: _lt('Sales commission'), 6: _lt('Cash top-up fee'), 7: _lt('DIAS top-up fee'),
+    8: _lt('Card top-up fee'), 9: _lt('Voucher top-up fee'), 10: _lt('Wallet charge fee'),
+    11: _lt('Cash commission'), 12: _lt('DIAS commission'), 13: _lt('Card commission'),
+    14: _lt('Wallet commission'), 15: _lt('AliPay commission'),
+    16: _lt('On-demand clearance fee'), 18: _lt('Withdrawal fee'),
+    19: _lt('Alternative payments commission'),
+    20: _lt('Cash top-up'), 21: _lt('DIAS payment received'), 22: _lt('Card top-up'),
+    23: _lt('Voucher top-up'), 24: _lt('Smart Money top-up'), 25: _lt('IBAN transfer received'),
+    30: _lt('Transfer to IBAN'), 31: _lt('Transfer to card'), 32: _lt('SEPA direct debit'),
+    80: _lt('Clearance (other)'), 81: _lt('Clearance (cash)'), 82: _lt('Clearance (DIAS)'),
+    83: _lt('Card payments clearance'), 84: _lt('Wallet payments clearance'),
+    85: _lt('Reseller fee clearance'), 86: _lt('AliPay clearance'),
+    87: _lt('Alternative payments clearance'), 88: _lt('Payconiq clearance'),
+    100: _lt('Card purchase'), 104: _lt('Card purchase with cashback'),
+    108: _lt('ATM withdrawal'), 112: _lt('Cash disbursement'), 116: _lt('Card refund'),
+    117: _lt('Card payment received'), 130: _lt('Payconiq commission'),
+    140: _lt('Wallet transfer'), 141: _lt('Wallet charge'), 142: _lt('Wallet refund'),
+    146: _lt('Manual adjustment'), 149: _lt('Funds confiscation'),
+    150: _lt('Smart Money voucher issued'), 151: _lt('Smart Money service fee'),
+    152: _lt('Device subscription'), 154: _lt('Package subscription'),
+    156: _lt('Pricing cashback'), 159: _lt('Obligation captured'),
+    160: _lt('Issuing partner settlement'), 164: _lt('Manual transfer to IBAN'),
+    165: _lt('Manual IBAN transfer fee'), 166: _lt('Manual adjustment'),
+    167: _lt('Manual fee adjustment'), 168: _lt('Manual deposit via bank transfer'),
+    169: _lt('Manual chargeback'), 170: _lt('POS terminal subscription'),
+    171: _lt('3G subscription'), 176: _lt('Card order fee'), 177: _lt('Express card order fee'),
+    178: _lt('Reseller fee'), 179: _lt('Account maintenance fee'), 180: _lt('Bill payment fee'),
+    181: _lt('Termination fee'), 182: _lt('Minimum clearing fee'),
+    183: _lt('ISV acquiring commission'), 184: _lt('PayPal processing fee'),
+    190: _lt('Prepayment loan disbursement'), 191: _lt('Prepayment loan instalment'),
+    192: _lt('Cash advance disbursement'), 193: _lt('Cash advance repayment'),
+    197: _lt('IRIS purchase'), 200: _lt('Platform amount settlement'),
+    201: _lt('Platform fee settlement'), 202: _lt('Platform amount clearance'),
+    203: _lt('Platform fee clearance'),
 }
 
 
@@ -131,6 +133,30 @@ class VivaAccount(models.Model):
                 journal.sudo().bank_statements_source = 'viva'
         return accounts
 
+    def write(self, vals):
+        if 'journal_id' in vals and any(
+                account.last_successful_to and account.journal_id.id != vals['journal_id']
+                for account in self):
+            raise UserError(_(
+                'The journal of a Viva account cannot be changed after its first '
+                'sync. Archive it and connect the new journal instead.'))
+        return super().write(vals)
+
+    def _viva_change_wallet(self, wallet_id):
+        """Point the account at another wallet. Its watermark belongs to the
+        old wallet and would skip the new one's history, so the next fetch
+        restarts from the earliest import date (dedup keeps it safe)."""
+        self.ensure_one()
+        vals = {'wallet_id': wallet_id}
+        if self.last_successful_to:
+            vals['last_successful_to'] = False
+        self.write(vals)
+        if 'last_successful_to' in vals:
+            self.sudo().message_post(
+                body=_('Viva wallet changed to %s: the next fetch restarts from %s.',
+                       wallet_id, self.sync_start_date or _('the default window')),
+                subtype_xmlid='mail.mt_note')
+
     def _viva_get_client(self):
         self.ensure_one()
         return self.company_id._viva_get_client()
@@ -158,12 +184,14 @@ class VivaAccount(models.Model):
         except (TypeError, ValueError):
             return True
 
-    @staticmethod
-    def _viva_subtype_label(subtype_id):
+    def _viva_subtype_label(self, subtype_id):
         try:
-            return SUBTYPE_LABELS.get(int(subtype_id))
+            label = SUBTYPE_LABELS.get(int(subtype_id))
         except (TypeError, ValueError):
             return None
+        # Lazy: str() translates in the language of ``self.env`` (an
+        # instance method so the lookup finds it).
+        return str(label) if label else None
 
     def _viva_map_transaction(self, raw):
         txn_id = pick(raw, 'accountTransactionId', 'AccountTransactionId')
@@ -321,13 +349,17 @@ class VivaAccount(models.Model):
     # ---- opening balance from MT940 ---------------------------------------
 
     def _viva_opening_balance(self, client, date_from, journal_currency, lock_date=None):
-        """On the very first sync of an empty journal, book Viva's closing
-        balance of the day before the window as an opening line — what
-        Odoo's own online sync does with 'Opening statement'."""
+        """On the first automatic sync, book Viva's closing balance of the
+        day before the window as an opening line — what Odoo's own online
+        sync does with 'Opening statement'. Viva lines from a date-range
+        backfill don't block it; an existing opening line or any non-Viva
+        line (manual/imported history already carries the balance) does."""
         self.ensure_one()
         BSL = self.env['account.bank.statement.line']
-        if self.last_successful_to or BSL.search_count(
-                [('journal_id', '=', self.journal_id.id)], limit=1):
+        if self.last_successful_to or BSL.search_count([
+                ('journal_id', '=', self.journal_id.id),
+                '|', ('viva_transaction_id', '=', OPENING_BALANCE_ID),
+                ('viva_transaction_id', '=', False)], limit=1):
             return BSL
         day = date_from
         for _i in range(OPENING_BALANCE_LOOKBACK_DAYS):
@@ -445,6 +477,9 @@ class VivaAccount(models.Model):
     def _viva_sync_one(self, date_from=None, date_to=None, update_watermark=True,
                        client=None):
         self.ensure_one()
+        if self.journal_id.bank_statements_source != 'viva':
+            raise UserError(_('Set Bank Feeds to Viva.com on journal %s first.',
+                              self.journal_id.display_name))
         self._viva_lock()
         company = self.company_id
         journal_currency = self.journal_id.currency_id or company.currency_id
@@ -484,9 +519,13 @@ class VivaAccount(models.Model):
         new = self._viva_filter_new(kept)
         if new:
             self._viva_enrich(client, new, date_from, date_to)
-        # Independent of ``kept``: an empty first window must not forfeit the
-        # opening balance forever (the watermark would then always be set).
-        opening = self._viva_opening_balance(client, date_from, journal_currency, lock_date)
+        # Automatic path only: a backfill window may start anywhere, so its
+        # "day before" is no opening date. Independent of ``kept``: an empty
+        # first window must not forfeit the opening balance forever.
+        opening = self.env['account.bank.statement.line']
+        if update_watermark:
+            opening = self._viva_opening_balance(
+                client, date_from, journal_currency, lock_date)
         created = self._viva_create_lines(new)
 
         # Every transaction skipped for currency and nothing kept means the
@@ -523,11 +562,48 @@ class VivaAccount(models.Model):
                          self.id, date_from, date_to, skipped_hold)
         return created
 
+    def _viva_check_can_fetch(self):
+        """Basic or manager: Community never grants group_account_basic to
+        accounting managers, so checking basic alone locks them out."""
+        user = self.env.user
+        if not (self.env.su or user.has_group('account.group_account_basic')
+                or user.has_group('account.group_account_manager')):
+            raise AccessError(_('You are not allowed to fetch Viva transactions.'))
+
     def action_viva_fetch_now(self):
         self.ensure_one()
-        if not self.env.su and not self.env.user.has_group('account.group_account_basic'):
-            raise AccessError(_('You are not allowed to fetch Viva transactions.'))
-        self._viva_sync_one()
+        self._viva_check_can_fetch()
+        return self._viva_manual_sync()
+
+    def _viva_manual_sync(self, **sync_kwargs):
+        """Run a user-triggered sync. A Viva/validation failure is recorded
+        on the account (so the dashboard shows it) and reported as a sticky
+        notification: raising would roll the ``last_error`` write back."""
+        self.ensure_one()
+        try:
+            # The row lock taken inside is released when the savepoint is
+            # rolled back, so the write below doesn't block on it.
+            with self.env.cr.savepoint():
+                self._viva_sync_one(**sync_kwargs)
+        except (VivaLockedError, AccessError):
+            # Both subclass UserError: a concurrent sync owns the status and
+            # an access error is not a sync failure.
+            raise
+        except (VivaApiError, UserError) as exc:
+            self.sudo().write({'last_error': str(exc)})
+            self.sudo().message_post(
+                body=_('Viva sync failed: %s', exc), subtype_xmlid='mail.mt_note')
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'type': 'danger',
+                    'sticky': True,
+                    'title': _('Viva fetch failed'),
+                    'message': str(exc),
+                    'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
+                },
+            }
         return self._viva_reconcile_action()
 
     def action_viva_reset_sync(self):
@@ -572,7 +648,9 @@ class VivaAccount(models.Model):
 
     @api.model
     def _cron_viva_fetch(self):
-        accounts = self.search([])
+        # Bank Feeds switched away from Viva pauses the account; switching
+        # back resumes from its watermark.
+        accounts = self.search([('journal_id.bank_statements_source', '=', 'viva')])
         clients = {}  # one client (and OAuth token) per company
         remaining = len(accounts)
         for account in accounts:

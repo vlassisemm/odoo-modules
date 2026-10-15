@@ -3,7 +3,7 @@
 <!-- License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
 <odoo>
     <!-- Mirrors how Odoo's own online synchronization extends the journal form:
-         the Viva settings live under "Bank Feeds", with link-style actions. -->
+         the Viva settings live under "Bank Feeds"; actions are on the dashboard card. -->
     <record id="view_account_journal_form_viva" model="ir.ui.view">
         <field name="name">account.journal.form.viva</field>
         <field name="model">account.journal</field>
@@ -20,31 +20,9 @@
                        invisible="bank_statements_source != 'viva' or not viva_account_id"/>
                 <field name="viva_last_successful_to"
                        invisible="bank_statements_source != 'viva' or not viva_account_id"/>
-                <div class="o_cell flex-grow-1 flex-sm-grow-0"
-                     invisible="bank_statements_source != 'viva' or not viva_account_id"/>
-                <div class="d-flex flex-column"
-                     invisible="bank_statements_source != 'viva' or not viva_account_id">
-                    <div class="text-danger mb-1" invisible="not viva_last_error">
-                        <i class="fa fa-exclamation-triangle me-1"/>Last fetch failed
-                    </div>
-                    <div>
-                        <button name="action_viva_fetch_now" class="oe_link oe_inline ps-0 py-0" type="object"
-                                groups="account.group_account_basic">
-                            <i class="oi oi-arrow-right me-2"/>Fetch Transactions
-                        </button>
-                    </div>
-                    <div>
-                        <button name="action_viva_fetch_range" class="oe_link oe_inline ps-0 py-0" type="object"
-                                groups="account.group_account_basic">
-                            <i class="oi oi-arrow-right me-2"/>Fetch Date Range
-                        </button>
-                    </div>
-                    <div>
-                        <button name="action_viva_open_account" class="oe_link oe_inline ps-0 py-0" type="object"
-                                groups="account.group_account_manager">
-                            <i class="oi oi-arrow-right me-2"/>Viva Account
-                        </button>
-                    </div>
+                <div class="text-danger" colspan="2"
+                     invisible="bank_statements_source != 'viva' or not viva_last_error">
+                    <i class="fa fa-exclamation-triangle me-1" title="Last fetch failed"/><field name="viva_last_error" nolabel="1" readonly="1" class="d-inline"/>
                 </div>
             </xpath>
         </field>

@@ -6,6 +6,63 @@ portion of the Odoo manifest version (`19.0.{major}.{minor}.{patch}`).
 Importance: **patch** = fixes without data impact, **minor** = backward-compatible
 features/fields, **major** = breaking changes requiring migration scripts.
 
+## [1.4.0] - 2026-10-15
+
+Native look on Enterprise, where Viva is now set up and run from the same
+places as Odoo's own bank sync, plus fixes from the 2026-10-15 review. No data
+migration.
+
+### Changed
+- **Journal form:** under *Bank Feeds = Viva.com* only the wallet, *Earliest
+  Import Date* and *Fetched Until* fields remain, plus the last error text
+  in red. The *Fetch Transactions* / *Fetch Date Range* / *Viva Account* links
+  are gone.
+- **Dashboard card:** *Fetch Transactions* link and "Fetched until" line as
+  before. On a failure, *Last fetch failed* shows the error on hover and
+  opens the journal form (`account.journal.action_viva_open_journal_settings`).
+- **Card ⋮ menu:** new *Viva.com* column with *Fetch Date Range* and, for
+  managers, *Reset Sync* (with confirmation; `account.journal.action_viva_reset_sync`).
+- **Settings › Bank Feeds › Viva.com:** new *Test Connection* button
+  (managers) that saves the form and reports success, missing credentials
+  or the Viva error as a notification; *Discover Wallets* and *Viva Accounts* buttons removed. The
+  setup wizard stays in the code, unlinked, until Viva enables the Wallet
+  API on a core_api credential.
+- **Viva Accounts** menu is debug-mode only (`base.group_no_one`), like
+  Odoo's *Online Synchronization*. Its form shows the journal name on the
+  smart button, and the journal is read-only once synced.
+- **Fetch Date Range dialog:** the account is hidden when opened from a
+  journal; From/To are one *Period* row.
+- **Access:** every fetch action accepts `account.group_account_basic` **or**
+  `account.group_account_manager` (`viva.account._viva_check_can_fetch()`;
+  new manager ACL on the fetch wizard). Community never grants the basic
+  group to managers, so they were locked out. Reset Sync and Test Connection
+  stay manager-only.
+
+### Fixed
+- The cron only syncs accounts whose journal has *Bank Feeds* set to
+  *Viva.com*. A sync on any other journal fails with "Set Bank Feeds to
+  Viva.com on journal … first."
+- A failed manual fetch (*Fetch Transactions* or *Fetch Date Range*) now
+  records `last_error` and a chatter note and shows a sticky notification,
+  instead of an error dialog that rolled the error back. Lock contention and
+  access errors still raise; inverted dialog dates are rejected before the
+  sync.
+- The opening balance is booked only on the automatic path, so a date-range
+  backfill can no longer date it wrongly or forfeit it. It is skipped when an
+  opening line already exists (e.g. after *Reset Sync*), when the watermark
+  is set, or when the journal holds non-Viva lines. Known limit: lines
+  backfilled before the earliest import date precede the opening line.
+- Setting the wallet on a journal whose Viva account was archived
+  re-activates that account instead of failing on `UNIQUE(journal_id)`.
+- Changing the wallet of a synced account clears its watermark (with a
+  chatter note), so the new wallet's history is fetched from the earliest
+  import date instead of being skipped.
+- The journal of a synced Viva account can no longer be changed.
+- Transaction sub-type labels are translatable (lazy `_lt`, translated in the
+  syncing user's language).
+- `VivaClient.search_transactions()` reuses the shared `_post_paged()`
+  pagination (same 204 / short-page / page-cap behaviour).
+
 ## [1.3.0] - 2026-09-04
 
 Enrichment from the other Data Services feeds (same `datafileapi` scope;

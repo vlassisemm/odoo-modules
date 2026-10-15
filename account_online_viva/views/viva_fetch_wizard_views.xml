@@ -19,13 +19,14 @@
                     transactions are skipped and the automatic schedule is not affected.
                 </div>
                 <group>
-                    <group>
-                        <field name="viva_account_id" options="{'no_create': True}"/>
-                    </group>
-                    <group>
-                        <field name="date_from" string="From"/>
-                        <field name="date_to" string="To"/>
-                    </group>
+                    <field name="viva_account_id" options="{'no_create': True}"
+                           invisible="context.get('default_viva_account_id')"/>
+                    <label for="date_from" string="Period"/>
+                    <div class="o_row">
+                        <field name="date_from"/>
+                        <span>→</span>
+                        <field name="date_to"/>
+                    </div>
                 </group>
                 <footer>
                     <button name="action_fetch" type="object" string="Fetch Transactions" class="btn-primary" data-hotkey="q"/>

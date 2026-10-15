@@ -3,7 +3,7 @@
 from dateutil.relativedelta import relativedelta
 
 from odoo import _, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import UserError
 
 
 class VivaFetchWizard(models.TransientModel):
@@ -18,12 +18,13 @@ class VivaFetchWizard(models.TransientModel):
 
     def action_fetch(self):
         self.ensure_one()
-        if not self.env.su and not self.env.user.has_group(
-                'account.group_account_basic'):
-            raise AccessError(_('You are not allowed to fetch Viva transactions.'))
-        self.viva_account_id._viva_sync_one(
+        self.viva_account_id._viva_check_can_fetch()
+        # Validated here, before the sync's error handling: a typo in the
+        # dialog is not a sync failure to record on the account.
+        if self.date_from > self.date_to:
+            raise UserError(_('The start date must be on or before the end date.'))
+        return self.viva_account_id._viva_manual_sync(
             date_from=self.date_from,
             date_to=self.date_to,
             update_watermark=False,
         )
-        return self.viva_account_id._viva_reconcile_action()

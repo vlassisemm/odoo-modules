@@ -17,7 +17,7 @@
                 <field name="last_error" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company"/>
                 <button name="action_viva_fetch_now" type="object" icon="fa-refresh"
-                        title="Fetch Transactions" groups="account.group_account_basic"/>
+                        title="Fetch Transactions" groups="account.group_account_basic,account.group_account_manager"/>
             </list>
         </field>
     </record>
@@ -49,10 +49,10 @@
                 <header>
                     <button name="action_viva_fetch_now" type="object"
                             string="Fetch Transactions" class="btn-primary"
-                            groups="account.group_account_basic"/>
+                            groups="account.group_account_basic,account.group_account_manager"/>
                     <button name="%(viva_fetch_wizard_action)d" type="action"
                             string="Fetch Date Range"
-                            groups="account.group_account_basic"
+                            groups="account.group_account_basic,account.group_account_manager"
                             context="{'default_viva_account_id': id}"/>
                     <button name="action_viva_reset_sync" type="object"
                             string="Reset Sync"
@@ -66,6 +66,7 @@
                         <button name="action_viva_open_journal" type="object"
                                 class="oe_stat_button" icon="fa-university">
                             <div class="o_stat_info">
+                                <span class="o_stat_value"><field name="journal_id" readonly="1"/></span>
                                 <span class="o_stat_text">Journal</span>
                             </div>
                         </button>
@@ -75,7 +76,6 @@
                         <field name="last_error" nolabel="1" readonly="1" class="d-block"/>
                     </div>
                     <div class="oe_title">
-                        <label for="name"/>
                         <h1><field name="name" placeholder="e.g. Viva Main Wallet"/></h1>
                     </div>
                     <group>
@@ -85,7 +85,7 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Bank Journal">
-                            <field name="journal_id"/>
+                            <field name="journal_id" readonly="last_successful_to"/>
                             <field name="iban"/>
                             <field name="currency_id"/>
                         </group>
@@ -109,16 +109,16 @@
             <p class="o_view_nocontent_smiling_face">
                 Connect a Viva.com wallet to a bank journal
             </p><p>
-                Run <i>Discover Wallets</i> from Accounting Settings to create one per wallet,
-                or set the Viva wallet under <i>Bank Feeds</i> on a bank journal.
+                Set <i>Bank Feeds</i> to <i>Viva.com</i> on a bank journal and enter its wallet ID.
                 Transactions are then fetched every 12 hours and land in the journal, ready for reconciliation.
             </p>
         </field>
     </record>
 
-    <!-- Sits with the bank configuration, where Odoo's own "Online Synchronization" lives. -->
+    <!-- Debug mode only, like Odoo's own "Online Synchronization": day-to-day
+         setup happens on the journal. -->
     <menuitem id="viva_account_menu" name="Viva Accounts"
               parent="account.account_account_menu"
               action="viva_account_action" sequence="16"
-              groups="account.group_account_manager"/>
+              groups="-account.group_account_manager,base.group_no_one"/>
 </odoo>
