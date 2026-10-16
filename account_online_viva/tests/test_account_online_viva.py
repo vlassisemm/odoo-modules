@@ -606,11 +606,13 @@ class TestVivaCron(VivaCommon):
         self.assertEqual(len(w2), 1)
         self.assertEqual(w2[0][1], date(2026, 3, 3))  # watermark - OVERLAP_DAYS
 
-    def test_manual_fetch_on_non_viva_journal_reports_bank_feeds_error(self):
+    def test_manual_fetch_on_non_viva_journal_raises_without_recording(self):
+        # A setup mistake, not a failed fetch: recording it would leave a
+        # stale error on the card after Bank Feeds is switched back.
         self.journal.bank_statements_source = 'undefined'
-        action = self.account.action_viva_fetch_now()
-        self.assertEqual(action['params']['type'], 'danger')
-        self.assertIn('Bank Feeds', self.account.last_error)
+        with self.assertRaisesRegex(OdooUserError, 'Bank Feeds'):
+            self.account.action_viva_fetch_now()
+        self.assertFalse(self.account.last_error)
 
 
 class TestVivaManualFetch(VivaCommon):
@@ -913,6 +915,23 @@ class TestVivaJournalIntegration(VivaCommon):
         with self.assertRaises(OdooUserError):
             self.account.journal_id = other
 
+    def test_journal_change_blocked_after_reset_with_imported_lines(self):
+        # Reset Sync clears the watermark, but the imported lines still
+        # belong to the current journal.
+        self.env['account.bank.statement.line'].create({
+            'journal_id': self.journal.id, 'date': date(2026, 4, 1), 'amount': 5,
+            'payment_ref': 'x', 'viva_transaction_id': 'T-LOCK'})
+        self.account.last_successful_to = date(2026, 4, 1)
+        self.account.action_viva_reset_sync()
+        self.assertTrue(self.account.journal_locked)
+        other = self.env['account.journal'].create(
+            {'name': 'Other3', 'type': 'bank', 'code': 'VIVR'})
+        with self.assertRaises(OdooUserError):
+            self.account.journal_id = other
+
+    def test_journal_unlocked_without_sync_or_lines(self):
+        self.assertFalse(self.account.journal_locked)
+
     def test_journal_change_allowed_before_sync(self):
         other = self.env['account.journal'].create(
             {'name': 'Other2', 'type': 'bank', 'code': 'VIVQ'})
@@ -934,6 +953,16 @@ class TestVivaJournalIntegration(VivaCommon):
         # the pre-1.4.0 manager group must be unlinked explicitly.
         menu = self.env.ref('account_online_viva.viva_account_menu')
         self.assertEqual(menu.group_ids, self.env.ref('base.group_no_one'))
+
+    def test_empty_journal_helper_only_hidden_while_fed_by_viva(self):
+        # A paused journal (Bank Feeds switched away) is a normal empty
+        # journal again and gets Odoo's "connect your bank" helper back.
+        from lxml import etree
+        view = self.env.ref('account.account_journal_dashboard_kanban_view')
+        arch = self.env['account.journal'].get_views(
+            [(view.id, 'kanban')])['views']['kanban']['arch']
+        helper = etree.fromstring(arch).xpath("//t[@name='empty_journal_helper']")
+        self.assertIn("dashboard.bank_statements_source == 'viva'", helper[0].get('t-if'))
 
     def test_views_render_for_viva_journal(self):
         self.env['account.journal'].get_views([(False, 'form'), (False, 'kanban')])
@@ -1003,6 +1032,11 @@ class TestVivaTransactionSemantics(VivaCommon):
         label = self.env['viva.account']._viva_subtype_label(83)
         self.assertIs(type(label), str)
         self.assertEqual(label, 'Card payments clearance')
+
+    def test_sale_reference_translates_with_env_language(self):
+        with self.assertNoLogs('odoo.tools.translate', level='WARNING'):
+            ref = self.env['viva.account']._viva_sale_reference({'orderCode': 42})
+        self.assertEqual(ref, 'order 42')
 
     def test_subtype_label_translates_with_env_language(self):
         # The lazy label must find the env's language, not log

@@ -87,6 +87,10 @@ class VivaLockedError(UserError):
     """Another transaction is currently syncing this Viva account."""
 
 
+class VivaSetupError(UserError):
+    """The account cannot sync as configured (not a failed fetch)."""
+
+
 class VivaAccount(models.Model):
     _name = 'viva.account'
     _description = 'Viva Wallet Connection'
@@ -112,6 +116,9 @@ class VivaAccount(models.Model):
         help='End of the last successful automatic fetch window. The next '
              'fetch restarts 7 days before this date.')
     last_error = fields.Text(string='Last Error', readonly=True)
+    journal_locked = fields.Boolean(
+        compute='_compute_journal_locked',
+        help='Synced or holding imported lines: the journal can no longer change.')
     active = fields.Boolean(default=True)
 
     _journal_uniq = models.Constraint(
@@ -133,9 +140,23 @@ class VivaAccount(models.Model):
                 journal.sudo().bank_statements_source = 'viva'
         return accounts
 
+    @api.depends('last_successful_to', 'journal_id')
+    def _compute_journal_locked(self):
+        for account in self:
+            account.journal_locked = account._viva_journal_locked()
+
+    def _viva_journal_locked(self):
+        """Reset Sync clears the watermark, but imported lines still tie the
+        account to its journal."""
+        self.ensure_one()
+        return bool(self.last_successful_to or (self.journal_id and self.env[
+            'account.bank.statement.line'].sudo().search_count([
+                ('journal_id', '=', self.journal_id.id),
+                ('viva_transaction_id', '!=', False)], limit=1)))
+
     def write(self, vals):
         if 'journal_id' in vals and any(
-                account.last_successful_to and account.journal_id.id != vals['journal_id']
+                account.journal_id.id != vals['journal_id'] and account._viva_journal_locked()
                 for account in self):
             raise UserError(_(
                 'The journal of a Viva account cannot be changed after its first '
@@ -240,10 +261,10 @@ class VivaAccount(models.Model):
         value = str(value or '')[:10]
         return fields.Date.to_date(value) if value else False
 
-    @staticmethod
-    def _viva_sale_reference(sale, by_id=None):
+    def _viva_sale_reference(self, sale, by_id=None):
         """Shop order reference of a sale; a refund (transactionTypeId 4)
-        usually carries none, so fall back to its parent sale's."""
+        usually carries none, so fall back to its parent sale's. An instance
+        method so ``_()`` finds ``self.env`` for the user's language."""
         ref = (pick(sale, 'merchantTrns', 'MerchantTrns') or '').strip()
         parent = (by_id or {}).get(pick(sale, 'parentId', 'ParentId'))
         is_refund = pick(sale, 'transactionTypeId', 'TransactionTypeId') == 4
@@ -478,8 +499,8 @@ class VivaAccount(models.Model):
                        client=None):
         self.ensure_one()
         if self.journal_id.bank_statements_source != 'viva':
-            raise UserError(_('Set Bank Feeds to Viva.com on journal %s first.',
-                              self.journal_id.display_name))
+            raise VivaSetupError(_('Set Bank Feeds to Viva.com on journal %s first.',
+                                   self.journal_id.display_name))
         self._viva_lock()
         company = self.company_id
         journal_currency = self.journal_id.currency_id or company.currency_id
@@ -585,9 +606,10 @@ class VivaAccount(models.Model):
             # rolled back, so the write below doesn't block on it.
             with self.env.cr.savepoint():
                 self._viva_sync_one(**sync_kwargs)
-        except (VivaLockedError, AccessError):
-            # Both subclass UserError: a concurrent sync owns the status and
-            # an access error is not a sync failure.
+        except (VivaLockedError, VivaSetupError, AccessError):
+            # All subclass UserError: a concurrent sync owns the status, and a
+            # setup or access error is not a sync failure (recording it would
+            # leave a stale error once the setup is fixed).
             raise
         except (VivaApiError, UserError) as exc:
             self.sudo().write({'last_error': str(exc)})

@@ -122,7 +122,10 @@ reconciliation.
   after them. Set the *earliest import date* before
   the first sync: backfilling a period *before* that date with *Fetch Date
   Range* double counts, since the opening line already includes it (delete
-  the opening line and *Reset Sync* after a deep backfill). Like Odoo's own
+  the opening line and *Reset Sync* after a deep backfill). The same goes for
+  moving the earliest import date back and running *Reset Sync*: the older
+  lines are imported on top of an opening line that already includes them,
+  so delete the opening line first. Like Odoo's own
   online sync, the opening line must be reconciled once against your
   opening-balance / equity account.
 - **Enrichment is best effort:** the sales and card-expenses calls fail

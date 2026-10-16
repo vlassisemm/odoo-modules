@@ -85,7 +85,8 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Bank Journal">
-                            <field name="journal_id" readonly="last_successful_to"/>
+                            <field name="journal_locked" invisible="1"/>
+                            <field name="journal_id" readonly="journal_locked"/>
                             <field name="iban"/>
                             <field name="currency_id"/>
                         </group>

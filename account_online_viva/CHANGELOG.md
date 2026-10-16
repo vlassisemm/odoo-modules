@@ -6,6 +6,31 @@ portion of the Odoo manifest version (`19.0.{major}.{minor}.{patch}`).
 Importance: **patch** = fixes without data impact, **minor** = backward-compatible
 features/fields, **major** = breaking changes requiring migration scripts.
 
+## [1.4.1] - 2026-10-16
+
+Follow-ups from the 1.4.0 review. No data migration.
+
+### Fixed
+- **Journal lock after Reset Sync:** a Viva account's journal can't be
+  changed while the journal holds imported Viva lines, not only while
+  *Fetched Until* is set. *Reset Sync* clears that date, which reopened the
+  journal field on an account with history. New computed
+  `viva.account.journal_locked` drives both the `write` guard and the form.
+- **Dashboard helper on paused journals:** Odoo's "Connect your bank"
+  helper is hidden only while *Bank Feeds* is *Viva.com*; an empty journal
+  switched away from Viva shows it again.
+- **No stale "Set Bank Feeds…" error:** fetching a journal whose *Bank Feeds*
+  is not *Viva.com* now raises a normal error (`VivaSetupError`) instead of
+  recording it as the account's last error, which stayed on the card after
+  switching back until the next successful fetch.
+- **Translated order/refund labels:** `_viva_sale_reference` is an instance
+  method, so "order …" and "… (refund)" are translated (it logged "no
+  translation language detected" since 1.3.0).
+
+### Documentation
+- README *Limitations*: moving the earliest import date back and running
+  *Reset Sync* double counts against the existing opening line.
+
 ## [1.4.0] - 2026-10-15
 
 Native look on Enterprise, where Viva is now set up and run from the same
