@@ -1,12 +1,8 @@
 # Copyright 2026 Vlassis Emmanouil
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
-import logging
-
 from odoo import fields, models
 
 from .viva_client import VivaClient
-
-_logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT = 60
 
@@ -33,15 +29,8 @@ class ResCompany(models.Model):
         timeout."""
         self.ensure_one()
         company = self.sudo()
-        raw_timeout = self.env['ir.config_parameter'].sudo().get_param(
-            'account_online_viva.timeout', str(DEFAULT_TIMEOUT))
-        try:
-            timeout = int(raw_timeout)
-        except (TypeError, ValueError):
-            _logger.warning(
-                "Invalid 'account_online_viva.timeout' value %r; "
-                "falling back to %s seconds.", raw_timeout, DEFAULT_TIMEOUT)
-            timeout = DEFAULT_TIMEOUT
+        timeout = self.env['ir.config_parameter'].sudo().get_int(
+            'account_online_viva.timeout', DEFAULT_TIMEOUT)
         return VivaClient(
             company.viva_client_id, company.viva_client_secret,
-            company.viva_environment, timeout=timeout)
+            company.viva_environment, timeout=timeout if timeout > 0 else DEFAULT_TIMEOUT)

@@ -1,69 +1,40 @@
-# Odoo Modules
+# Odoo Modules · 20.0
 
-Custom Odoo modules for Greek localization and business workflows.
-
-## Modules
-
-### [`l10n_gr_afm`](l10n_gr_afm/) — Greece AFM Lookup (v19.0.1.0.0)
-
-Fetch business registry data from AADE (Independent Authority for Public Revenue) using a partner's Greek VAT number (AFM).
-
-- **"Fetch from AADE"** button on partner contacts with a Greek VAT
-- Preview wizard to review fetched data before applying changes
-- Populates name, address, Tax Office (DOY), and primary activity code (KAD)
-- Multi-company support with per-company AADE credentials
-- Chatter audit trail (optional, when `mail` is installed)
-- Access restricted to Sales and Accounting users
-
-### [`account_online_viva`](account_online_viva/) — Viva Bank Connector (v19.0.1.0.0)
-
-Self-hosted Viva.com bank connector that imports Viva business-account IBAN transactions as bank statement lines via scheduled polling and manual fetch.
-
-- **Scheduled polling** via an ir.cron job that imports new transactions automatically
-- **Manual fetch** button on the Viva Account form to pull transactions on demand
-- **Date-range fetch** wizard for importing transactions over a custom period
-- Multi-company support with per-company Viva API credentials (client ID + secret)
-- Edition-agnostic — works with Odoo Community and Enterprise
-- Access restricted to Accounting users
-
-### [`l10n_gr_edi`](l10n_gr_edi/) — Greece myDATA (v1.0, patched)
-
-Patched version of the official Odoo `l10n_gr_edi` module for Greece's myDATA e-invoicing platform. Fixes applied on top of the official code:
-
-- **UTF-8 encoding** — official module uses ISO-8859-7, which breaks on non-Greek characters
-- **Floating-point rounding** — wraps `net_value`, `vat_amount`, and classification `amount` with `round(..., 2)`
-
-> **Note:** This module must override the built-in `l10n_gr_edi`. Place this repository's addons path **before** the official Odoo addons path so it takes priority.
+This branch ports [Viva Bank Connector](account_online_viva/) to Odoo 20
+Community and Enterprise. It imports Viva.com business account transactions
+directly into bank journals, on demand or every 12 hours.
 
 ## Installation
 
-Clone this repository into your Odoo addons path:
-
-```bash
-git clone https://github.com/vlassisemm/odoo-modules.git
-```
-
-Add the path to your Odoo configuration. List this path **before** the official Odoo addons directory (required for `l10n_gr_edi` to override the built-in version):
+Use the `20.0` branch and add **`odoo-modules/addons/20.0`** to the existing
+addons path. This directory links to `account_online_viva` and exposes only
+the Odoo 20 connector.
 
 ```ini
 [options]
-addons_path = /path/to/odoo-modules,/path/to/odoo/addons
+addons_path = /path/to/odoo-modules/addons/20.0,/path/to/odoo/addons
 ```
 
-Then install modules from **Settings > Apps** or via command line:
+Keep any existing Enterprise paths. If the deployment does not preserve
+symbolic links, copy the `account_online_viva` directory into an existing
+Odoo 20 addons directory instead.
 
 ```bash
-odoo-bin -d <dbname> -i <module_name> --stop-after-init
+odoo-bin -c /path/to/odoo.conf -d my_database -i account_online_viva --stop-after-init
 ```
 
-## Compatibility
+See the [setup guide](account_online_viva/README.md#configuration) for
+credentials, wallet IDs and the first import. The
+[compatibility notes](account_online_viva/ODOO20.md) cover the tested builds
+and upgrade checks.
 
-All modules target **Odoo 19** (branch `19.0`).
+## Odoo 19
 
-## Contributing
-
-Contributions are welcome. Please open an issue or pull request on [GitHub](https://github.com/vlassisemm/odoo-modules).
+Use branch `19.0` for the Odoo 19 versions of Viva, `l10n_gr_afm` and the
+patched `l10n_gr_edi`. The two localization directories at the repository root
+still contain their Odoo 19 sources. **Keep the repository root off Odoo 20's
+addons path** so the old myDATA override cannot shadow Odoo 20's own module.
 
 ## License
 
-All modules are licensed under [LGPL-3.0](LICENSE) unless stated otherwise in their individual manifests.
+[LGPL-3.0](LICENSE) unless stated otherwise in the individual manifests.

@@ -1,9 +1,8 @@
 # Viva Bank Connector (`account_online_viva`)
 
-Odoo 19 module that imports transactions from a Viva.com (Viva Payments) business
-account into Odoo as bank statement lines, ready for reconciliation. It is
-**self-hosted**: Odoo talks to the Viva REST API directly with your own
-credentials — no third-party aggregator and no Odoo online-sync proxy.
+This Odoo 20 module imports Viva.com business account transactions as bank
+statement lines. Odoo connects directly to the Viva REST API with your own
+credentials. The connector runs on Community and Enterprise.
 
 ## What It Does
 
@@ -11,8 +10,8 @@ credentials — no third-party aggregator and no Odoo online-sync proxy.
   `account.bank.statement.line` records on a bank journal
 - **Scheduled polling** every 12 hours via an `ir.cron` job (incremental, with a
   7-day overlap window so nothing is missed at the boundary)
-- **Manual fetch** — *Fetch Transactions* on the bank journal's dashboard
-  card; a failure is shown as a notification and kept on the journal
+- **Manual fetch** from the bank journal's dashboard card or, for Community
+  managers without dashboard access, from the journal form
 - **Date-range fetch** (card ⋮ menu › *Viva.com*) for one-off historical
   imports (does not move the incremental cursor)
 - **Test Connection** in Settings checks the credentials before the first sync
@@ -33,10 +32,8 @@ credentials — no third-party aggregator and no Odoo online-sync proxy.
   the incremental cursor), and transactions dated on or before an accounting
   lock date
 - **Multi-company** with per-company API credentials
-- **Installs on Community and Enterprise** (built on the base `account`
-  module, not on Enterprise online synchronization). Reconciliation requires
-  Odoo Enterprise (`account_accountant`); on Community transactions are
-  imported only.
+- **Community** opens a read-only list of the journal's transactions.
+  **Enterprise** opens Bank Matching when `account_accountant` is installed.
 
 ## How It Works
 
@@ -57,7 +54,7 @@ credentials — no third-party aggregator and no Odoo online-sync proxy.
 
 ## Requirements
 
-- **Odoo 19**
+- **Odoo 20** with a configured chart of accounts and a bank suspense account
 - A **Viva.com business account** with API access
 - **Viva API credentials** — the **Account Transactions credentials**
   (*Διαπιστευτήρια συναλλαγών λογαριασμού*): an OAuth2 Client ID and Client Secret
@@ -73,20 +70,25 @@ No external Python packages required (uses `requests` shipped with Odoo).
 
 ## Installation
 
-Copy this module into your Odoo addons path and install it:
+On branch `20.0`, add `/path/to/odoo-modules/addons/20.0` to your existing
+addons path or copy just `account_online_viva` into an Odoo 20 addons directory.
+The [repository root](../README.md) contains Odoo 19 localization modules
+that must stay off the Odoo 20 path.
 
 ```bash
-odoo-bin -d <dbname> -i account_online_viva --stop-after-init
+odoo-bin -c /path/to/odoo.conf -d my_database -i account_online_viva --stop-after-init
 ```
 
 ## Configuration
 
-1. **Credentials** — *Settings > Accounting > Bank Feeds > Viva.com*: pick the Environment (Demo / Production) and enter the Client ID
-   and Client Secret. Credentials are stored per-company, so multi-company
-   setups can use different ones.
-   Click **Test Connection** (accounting managers) to check them.
-2. **Connect a wallet** — open a bank journal, choose **Viva.com** under
-   *Bank Feeds* and type the wallet id; the Viva connection is created for you.
+1. **Credentials** — in *Settings > Accounting > Bank Feeds > Viva.com*,
+   select Demo or Production and enter the Client ID and Client Secret for
+   the active company. The secret requires Settings access. An accounting
+   manager with access to the settings page can use **Test Connection**.
+2. **Connect a wallet** — in *Invoicing / Accounting > Configuration > Journals*,
+   open a bank journal. Make sure the wallet currency is active and matches
+   the journal currency, which defaults to the company currency. Choose
+   **Viva.com** under *Bank Feeds*, enter the wallet ID and save.
 3. **Review** — the journal form shows the earliest import date (defaults to
    90 days back), the *Fetched Until* date and the last error, if any. The
    underlying *Viva Accounts* list is under *Accounting > Configuration* in
@@ -108,8 +110,10 @@ odoo-bin -d <dbname> -i account_online_viva --stop-after-init
 - **Reset Sync** (managers, card ⋮ menu) clears the watermark so the next
   fetch restarts from the earliest import date; dedup prevents duplicates.
 
-Imported lines land on the journal's bank statement lines for normal
-reconciliation.
+Community managers without the dashboard can use the same actions under
+*Bank Feeds* on the journal form. After a successful fetch, open a transaction
+to check the date, amount, label and Viva transaction ID. Bank reconciliation
+requires Enterprise with `account_accountant`.
 
 ## Limitations
 
@@ -133,9 +137,8 @@ reconciliation.
   the same day (typical for the flat refund fee) are matched in feed order, so
   the customer named on a *commission* line can be swapped between them.
   Foreign-currency card purchases do not appear in the card-expenses feed and
-  keep the plain "MERCHANT (Card purchase)" label. The sales endpoint works
-  with the Data Services token today, although Viva's spec lists another
-  scope for it.
+  keep the plain "MERCHANT (Card purchase)" label. The earlier connector
+  used the Data Services token successfully for the sales endpoint.
 - **Card data:** Viva exposes no original currency/amount for foreign card
   purchases (only the separate foreign-currency fee line mentions them), and
   no receipt reference.
@@ -151,9 +154,10 @@ reconciliation.
 - **Reset Sync**, **Test Connection** and wallet discovery are manager-only.
   The manual fetch actions also enforce the basic-or-manager check in Python,
   so they cannot be triggered over RPC by an unprivileged user.
-- A multi-company record rule isolates each company's Viva Accounts. Bookkeeping
-  writes performed during a sync run with elevated rights, while the originating
-  user remains the creator of the statement lines.
+- Company access rules also apply when journals are shared with branches.
+  Only the creator can use a setup or fetch wizard in the enabled companies.
+  Sync bookkeeping runs with elevated rights and the originating user remains
+  the creator of the statement lines.
 
 ## Viva API
 
@@ -162,7 +166,7 @@ reconciliation.
 | OAuth2 token       | `POST {accounts-host}/connect/token`                         | — (client-credentials) |
 | Wallet discovery   | `GET {api-host}/merchants/v1/wallets`                        | `urn:viva:payments:core:api:merchants:wallets` |
 | Transaction search | `POST {api-host}/dataservices/v2/accounttransactions/Search` | `urn:viva:payments:biservices:datafileapi` |
-| Sale transactions (enrichment) | `POST {api-host}/dataservices/v2/transactions/Search` | same token (works live; spec lists another scope) |
+| Sale transactions (enrichment) | `POST {api-host}/dataservices/v2/transactions/Search` | `urn:viva:payments:biservices:datafileapi` |
 | Card expenses (enrichment) | `POST {api-host}/dataservices/v1/issuing/merchantexpenses` | `urn:viva:payments:biservices:datafileapi` |
 | MT940 (opening balance) | `GET {api-host}/dataservices/v2/merchants/mt940?ReportDate=` | `urn:viva:payments:biservices:datafileapi` |
 
@@ -171,8 +175,8 @@ Hosts by environment:
 - **Demo:** `demo-accounts.vivapayments.com` / `demo-api.vivapayments.com`
 - **Production:** `accounts.vivapayments.com` / `api.vivapayments.com`
 
-The HTTP timeout defaults to 60 seconds and can be changed via the system
-parameter `account_online_viva.timeout`.
+Set the system parameter `account_online_viva.timeout` to a positive integer
+in seconds. Missing, invalid and nonpositive values use 60 seconds.
 
 ### Viva access requirements
 
@@ -205,11 +209,11 @@ python3 account_online_viva/scripts/test_viva_dataservices.py \
 
 ## Status
 
-This module is **Alpha**. The transaction-import path is **verified end-to-end
-against the live production Viva API** (2026-07-07): OAuth token with the
-`datafileapi` scope, `POST /dataservices/v2/accounttransactions/Search`, and
-its pagination contract (full pages until `HTTP 204 No Content`; the deprecated
-`totalPages` field is ignored).
+This module is **Alpha**. The [Odoo 20 checks](ODOO20.md) use simulated
+Viva responses on Community and Enterprise. The earlier Odoo 19 connector
+was tested against production on 2026-07-07 for the `datafileapi` token,
+`POST /dataservices/v2/accounttransactions/Search` and pagination through
+`HTTP 204 No Content`. The client ignores the deprecated `totalPages` field.
 
 Remaining TODO (blocked on credentials, not code):
 

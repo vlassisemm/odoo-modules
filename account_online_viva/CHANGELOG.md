@@ -2,9 +2,32 @@
 
 All notable changes to this module are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); versions are the module
-portion of the Odoo manifest version (`19.0.{major}.{minor}.{patch}`).
+portion of the Odoo manifest version (`20.0.{major}.{minor}.{patch}` on this branch).
 Importance: **patch** = fixes without data impact, **minor** = backward-compatible
 features/fields, **major** = breaking changes requiring migration scripts.
+
+## [1.5.0] - 2026-12-21
+
+First Odoo 20 release, based on the 19.0 connector at 1.4.1.
+
+### Changed
+- Register Viva through Odoo 20's bank feed hook, use the new bank account
+  field names for IBANs and wallet discovery, and read the timeout through
+  the typed settings API. Invalid or nonpositive timeouts use 60 seconds.
+- Use Odoo 20's `ir.access` rules for accounting roles, company scope and
+  private setup and fetch wizards. Manual fetches and resets check access
+  to the selected account. Journal fields respect wallet permissions, even
+  when a parent company shares its journal with a branch.
+- Use Odoo 20 icons on the dashboard, journal, settings and connection form.
+  Keep Enterprise's native Bank Matching action when available.
+
+### Added
+- Journal form actions for Community managers without dashboard access.
+- Read-only transaction list and detail views after a Community fetch.
+
+### Fixed
+- Journal searches include unlinked journals when the filter calls for them.
+  Archiving or reactivating a wallet refreshes the link within the same request.
 
 ## [1.4.1] - 2026-10-16
 

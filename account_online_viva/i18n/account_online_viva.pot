@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0\n"
+"Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-16 06:19+0000\n"
-"PO-Revision-Date: 2026-10-16 06:19+0000\n"
+"POT-Creation-Date: 2026-12-20 22:03+0000\n"
+"PO-Revision-Date: 2026-12-20 22:03+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -36,18 +36,20 @@ msgid "3G subscription"
 msgstr ""
 
 #. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
+msgid ""
+"<i class=\"oi me-1\" data-icon=\"refresh\" aria-hidden=\"true\"/>Fetch "
+"Transactions"
+msgstr ""
+
+#. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
+msgid "<i class=\"oi me-1\" data-icon=\"warning\" aria-hidden=\"true\"/>Last fetch failed"
+msgstr ""
+
+#. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
-msgid "<i class=\"fa fa-exclamation-triangle me-1\" title=\"Last fetch failed\"/>"
-msgstr ""
-
-#. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
-msgid "<i class=\"fa fa-exclamation-triangle me-1\"/>Last fetch failed"
-msgstr ""
-
-#. module: account_online_viva
-#: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
-msgid "<i class=\"fa fa-refresh me-1\"/>Fetch Transactions"
+msgid "<i class=\"oi me-1\" data-icon=\"warning\" title=\"Last fetch failed\"/>"
 msgstr ""
 
 #. module: account_online_viva
@@ -124,6 +126,11 @@ msgid "Activity Exception Decoration"
 msgstr ""
 
 #. module: account_online_viva
+#: model:ir.model.fields,field_description:account_online_viva.field_viva_account__activity_plans_ids
+msgid "Activity Plans"
+msgstr ""
+
+#. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__activity_state
 msgid "Activity State"
 msgstr ""
@@ -180,7 +187,7 @@ msgstr ""
 
 #. module: account_online_viva
 #: model:ir.model,name:account_online_viva.model_account_bank_statement_line
-msgid "Bank Statement Line"
+msgid "Bank Transaction"
 msgstr ""
 
 #. module: account_online_viva
@@ -333,10 +340,6 @@ msgstr ""
 
 #. module: account_online_viva
 #: model:ir.model,name:account_online_viva.model_res_company
-msgid "Companies"
-msgstr ""
-
-#. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__company_id
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_setup_wizard__company_id
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_search
@@ -351,6 +354,13 @@ msgstr ""
 #. module: account_online_viva
 #: model_terms:ir.actions.act_window,help:account_online_viva.viva_account_action
 msgid "Connect a Viva.com wallet to a bank journal"
+msgstr ""
+
+#. module: account_online_viva
+#: model:ir.module.module,description:base.module_account_online_viva
+msgid ""
+"Connect a Viva.com wallet to a bank journal. Import transactions on demand, "
+"by date range or automatically every 12 hours."
 msgstr ""
 
 #. module: account_online_viva
@@ -493,11 +503,13 @@ msgstr ""
 
 #. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid "Fetch Date Range"
 msgstr ""
 
 #. module: account_online_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_list
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_fetch_wizard_form
@@ -529,11 +541,6 @@ msgstr ""
 #. module: account_online_viva
 #: model:ir.model.fields,field_description:account_online_viva.field_viva_account__message_partner_ids
 msgid "Followers (Partners)"
-msgstr ""
-
-#. module: account_online_viva
-#: model:ir.model.fields,help:account_online_viva.field_viva_account__activity_type_icon
-msgid "Font awesome icon e.g. fa-tasks"
 msgstr ""
 
 #. module: account_online_viva
@@ -601,6 +608,12 @@ msgstr ""
 #: model:ir.model.fields,help:account_online_viva.field_viva_account__message_has_error
 #: model:ir.model.fields,help:account_online_viva.field_viva_account__message_has_sms_error
 msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: account_online_viva
+#: model:ir.module.module,summary:base.module_account_online_viva
+msgid ""
+"Import Viva (viva.com) business-account transactions as bank statement lines"
 msgstr ""
 
 #. module: account_online_viva
@@ -693,6 +706,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
 msgid "Manual transfer to IBAN"
+msgstr ""
+
+#. module: account_online_viva
+#: model:ir.model.fields,help:account_online_viva.field_viva_account__activity_type_icon
+msgid "Material Symbols icon e.g. checklist"
 msgstr ""
 
 #. module: account_online_viva
@@ -903,6 +921,7 @@ msgstr ""
 
 #. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid "Reset Sync"
 msgstr ""
@@ -1028,6 +1047,7 @@ msgstr ""
 
 #. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.account_journal_dashboard_kanban_viva
+#: model_terms:ir.ui.view,arch_db:account_online_viva.view_account_journal_form_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid ""
 "The next fetch will restart from the earliest import date. Already imported "
@@ -1096,8 +1116,14 @@ msgstr ""
 #. odoo-python
 #: code:addons/account_online_viva/wizard/viva_setup_wizard.py:0
 #: model:ir.actions.act_window,name:account_online_viva.viva_account_action
+#: model:ir.model.fields,field_description:account_online_viva.field_account_journal__viva_account_ids
 #: model:ir.ui.menu,name:account_online_viva.viva_account_menu
 msgid "Viva Accounts"
+msgstr ""
+
+#. module: account_online_viva
+#: model:ir.module.module,shortdesc:base.module_account_online_viva
+msgid "Viva Bank Connector"
 msgstr ""
 
 #. module: account_online_viva
@@ -1272,16 +1298,6 @@ msgid "Wallet transfer"
 msgstr ""
 
 #. module: account_online_viva
-#: model:ir.model.fields,field_description:account_online_viva.field_viva_account__website_message_ids
-msgid "Website Messages"
-msgstr ""
-
-#. module: account_online_viva
-#: model:ir.model.fields,help:account_online_viva.field_viva_account__website_message_ids
-msgid "Website communication history"
-msgstr ""
-
-#. module: account_online_viva
 #. odoo-python
 #: code:addons/account_online_viva/models/viva_account.py:0
 msgid "Withdrawal fee"
@@ -1301,12 +1317,6 @@ msgstr ""
 #. module: account_online_viva
 #: model_terms:ir.ui.view,arch_db:account_online_viva.viva_account_view_form
 msgid "e.g. Viva Main Wallet"
-msgstr ""
-
-#. module: account_online_viva
-#. odoo-python
-#: code:addons/account_online_viva/models/viva_account.py:0
-msgid "journal_id"
 msgstr ""
 
 #. module: account_online_viva

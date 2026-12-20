@@ -3,11 +3,12 @@
 from datetime import date
 from unittest.mock import MagicMock, patch
 
+from lxml import etree
 from psycopg2 import IntegrityError
 
 from odoo.exceptions import AccessError, UserError as OdooUserError
 from odoo.tests import tagged
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import TransactionCase, new_test_user
 from odoo.tools import mute_logger
 
 from odoo.addons.account_online_viva.models.viva_client import VivaClient, VivaApiError
@@ -46,9 +47,12 @@ class TestCompanyCredentials(VivaTransactionCase):
         self.assertEqual(company.viva_environment, 'demo')
 
     def test_secret_is_system_only_and_not_copied(self):
-        field = self.env['res.company']._fields['viva_client_secret']
-        self.assertEqual(field.groups, 'base.group_system')
-        self.assertFalse(field.copy)
+        manager = new_test_user(self.env, login='viva_credentials', groups='account.group_account_manager')
+        for model in ('res.company', 'res.config.settings'):
+            with self.subTest(model=model):
+                fields = self.env[model].with_user(manager).fields_get(['viva_client_secret'])
+                self.assertNotIn('viva_client_secret', fields)
+                self.assertFalse(self.env[model]._fields['viva_client_secret'].copy)
 
     def test_config_settings_roundtrip(self):
         settings = self.env['res.config.settings'].create({'viva_client_id': 'abc'})
@@ -218,9 +222,18 @@ class VivaCommon(VivaTransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.company = cls.env.company
-        cls.company.currency_id = cls.env.ref('base.EUR')
+        # Demo companies can have posted entries in another currency.
+        eur = cls.env.ref('base.EUR')
+        if not eur.active:
+            eur.active = True
+        # A fresh database without demo data has no chart of accounts.
+        if not cls.company.account_journal_suspense_account_id:
+            cls.company.account_journal_suspense_account_id = cls.env['account.account'].create({
+                'name': 'Viva Test Suspense', 'code': 'VIVASUSP', 'account_type': 'asset_current',
+            })
         cls.journal = cls.env['account.journal'].create({
             'name': 'Viva Bank', 'type': 'bank', 'code': 'VIVA1',
+            'currency_id': eur.id,
         })
         cls.account = cls.env['viva.account'].create({
             'name': 'Main wallet', 'journal_id': cls.journal.id, 'wallet_id': 'W1',
@@ -233,7 +246,7 @@ class TestVivaAccountModel(VivaCommon):
 
     @mute_logger('odoo.sql_db')
     def test_journal_unique(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(IntegrityError):
             self.env['viva.account'].create({
                 'name': 'dup', 'journal_id': self.journal.id, 'wallet_id': 'W2'})
 
@@ -241,7 +254,7 @@ class TestVivaAccountModel(VivaCommon):
     def test_wallet_unique_per_company(self):
         journal2 = self.env['account.journal'].create({
             'name': 'Viva Wallet Dup', 'type': 'bank', 'code': 'VWDUP'})
-        with self.assertRaises(Exception):
+        with self.assertRaises(IntegrityError):
             self.env['viva.account'].create({
                 'name': 'dup wallet', 'journal_id': journal2.id, 'wallet_id': 'W1'})
             self.env.flush_all()
@@ -275,6 +288,7 @@ class TestVivaAccountMultiCompany(VivaCommon):
             'company_id': self.company.id, 'company_ids': [(6, 0, self.company.ids)],
             'group_ids': [(4, self.env.ref('account.group_account_user').id)]})
         visible = self.env['viva.account'].with_user(user).search([])
+        self.assertIn(self.account, visible)
         self.assertNotIn(other_acc.id, visible.ids)
 
     def test_company_must_match_journal_company(self):
@@ -292,6 +306,116 @@ class TestVivaAccountMultiCompany(VivaCommon):
                 'wallet_id': 'BAD',
                 'company_id': self.company.id,
             })
+
+
+class TestVivaAccess(VivaCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.basic = new_test_user(cls.env, login='viva_basic', groups='account.group_account_basic')
+        cls.manager = new_test_user(cls.env, login='viva_manager', groups='account.group_account_manager')
+
+    def test_basic_can_fetch_but_cannot_manage(self):
+        account = self.account.with_user(self.basic)
+        self.assertEqual(account.wallet_id, 'W1')
+        with self.assertRaises(AccessError):
+            account.write({'wallet_id': 'other'})
+        with self.assertRaises(AccessError):
+            account.action_viva_reset_sync()
+        with self.assertRaises(AccessError):
+            self.env['viva.setup.wizard'].with_user(self.basic).create({})
+        wizard = self.env['viva.fetch.wizard'].with_user(self.basic).create({
+            'viva_account_id': account.id,
+            'date_from': date(2026, 2, 1), 'date_to': date(2026, 2, 28),
+        })
+        with patch(VIVA_PATH) as req:
+            req.post.side_effect = [
+                _resp({'access_token': 'test-token', 'expires_in': 3600}),
+                _resp([{'accountTransactionId': 'B1', 'amount': 5.0,
+                        'valueDate': '2026-02-02', 'currencyCode': 978}]),
+            ]
+            action = wizard.action_fetch()
+        self.assertEqual(action['res_model'], 'account.bank.statement.line')
+        line = self.env['account.bank.statement.line'].search([
+            ('journal_id', '=', self.journal.id), ('viva_transaction_id', '=', 'B1')])
+        self.assertEqual(line.create_uid, self.basic)
+        self.assertEqual(line.amount, 5)
+        self.assertFalse(account.last_successful_to)
+
+    def test_wizards_are_private_to_their_creator(self):
+        for model, vals in (
+            ('viva.setup.wizard', {}),
+            ('viva.fetch.wizard', {'viva_account_id': self.account.id}),
+        ):
+            with self.subTest(model=model):
+                wizard = self.env[model].with_user(self.manager).create(vals)
+                self.assertTrue(wizard.has_access('read'))
+                self.assertFalse(wizard.with_user(self.env.ref('base.user_admin')).has_access('read'))
+
+    def test_manager_cannot_reset_another_company(self):
+        self.account.last_successful_to = date(2026, 4, 1)
+        other = self.env['res.company'].create({'name': 'Other Viva company'})
+        manager = new_test_user(self.env, login='viva_other', groups='account.group_account_manager',
+                                company_id=other.id)
+        account = self.account.with_user(manager).with_context(allowed_company_ids=other.ids)
+        with self.assertRaises(AccessError):
+            account.action_viva_reset_sync()
+        self.assertEqual(self.account.last_successful_to, date(2026, 4, 1))
+
+    def test_setup_wizard_limited_to_enabled_companies(self):
+        other = self.env['res.company'].create({'name': 'Other Viva company'})
+        wizard = self.env['viva.setup.wizard'].with_user(self.manager).with_context(
+            allowed_company_ids=self.company.ids)
+        with self.assertRaises(AccessError):
+            wizard.create({'company_id': other.id})
+
+    def test_invoicing_only_journal_hides_wallet_and_errors(self):
+        user = new_test_user(self.env, login='viva_billing', groups='account.group_account_invoice')
+        journal = self.journal.with_user(user)
+        self.assertTrue(journal.has_access('read'))
+        self.assertFalse(journal.fields_get([
+            'viva_account_ids', 'viva_account_id', 'viva_wallet_id', 'viva_sync_start_date',
+            'viva_last_successful_to', 'viva_last_error',
+        ]))
+        with self.assertRaises(AccessError):
+            journal.action_viva_fetch_range()
+
+    def test_branch_user_does_not_inherit_parent_wallet(self):
+        self.account.last_error = 'Parent-only error'
+        self.assertEqual(self.journal.viva_wallet_id, 'W1')
+        self.assertEqual(self.journal.viva_last_error, 'Parent-only error')
+        branch = self.env['res.company'].create({'name': 'Viva branch', 'parent_id': self.company.id})
+        user = new_test_user(self.env, login='viva_branch', groups='account.group_account_basic',
+                             company_id=branch.id)
+        journal = self.journal.with_user(user).with_context(allowed_company_ids=branch.ids)
+        # A parent journal can be shared with a branch, a Viva account cannot.
+        self.assertTrue(journal.has_access('read'))
+        self.assertFalse(self.account.with_env(journal.env).has_access('read'))
+        self.assertFalse(journal.viva_account_id)
+        self.assertFalse(journal.viva_wallet_id)
+        self.assertFalse(journal.viva_last_error)
+        self.assertFalse(journal.viva_sync_start_date)
+        self.assertFalse(journal.search([('id', '=', journal.id), ('viva_account_id', '!=', False)]))
+        self.assertFalse(journal.search([('id', '=', journal.id), ('viva_account_id', '=', self.account.id)]))
+        with patch(VIVA_PATH) as req, self.assertRaises(AccessError):
+            self.account.with_env(journal.env).action_viva_fetch_now()
+        req.post.assert_not_called()
+
+    def test_manager_can_use_manual_actions_with_or_without_dashboard(self):
+        menus = self.env['ir.ui.menu'].with_user(self.manager)._visible_menu_ids()
+        has_dashboard = self.env.ref('account.menu_board_journal_1').id in menus
+        journal = self.journal.with_user(self.manager)
+        form = journal.get_view(self.env.ref('account.view_account_journal_form').id, 'form')
+        dashboard = journal.get_view(self.env.ref('account.account_journal_dashboard_kanban_view').id, 'kanban')
+        form_buttons = etree.fromstring(form['arch']).xpath('//button/@name')
+        dashboard_links = etree.fromstring(dashboard['arch']).xpath('//a/@name')
+        for action in ('action_viva_fetch_now', 'action_viva_fetch_range', 'action_viva_reset_sync'):
+            with self.subTest(action=action):
+                if has_dashboard:
+                    self.assertIn(action, dashboard_links)
+                    self.assertNotIn(action, form_buttons)
+                else:
+                    self.assertIn(action, form_buttons)
 
 
 class TestStatementLineDedup(VivaCommon):
@@ -323,8 +447,20 @@ class TestStatementLineDedup(VivaCommon):
 
 class TestJournalSource(VivaCommon):
     def test_viva_in_available_sources(self):
-        sources = dict(self.journal._get_bank_statements_available_sources())
-        self.assertIn('viva', sources)
+        sources = self.journal.fields_get(['bank_statements_source'])['bank_statements_source']['selection']
+        keys = [key for key, label in sources]
+        self.assertIn('undefined', keys)
+        self.assertEqual(keys.count('viva'), 1)
+        if 'account_online_account_id' in self.journal._fields:
+            self.assertIn('online_sync', keys)
+
+    def test_manager_can_select_viva_on_bank_journal(self):
+        manager = new_test_user(self.env, login='viva_config', groups='account.group_account_manager')
+        arch = self.journal.with_user(manager).get_view(
+            self.env.ref('account.view_account_journal_form').id, 'form')['arch']
+        group = etree.fromstring(arch).xpath("//group[@name='bank_account_number']")[0]
+        self.assertTrue(group.xpath("./field[@name='bank_statements_source'][@widget='radio']"))
+        self.assertTrue(group.xpath("./field[@name='viva_wallet_id']"))
 
     def test_viva_account_id_computed(self):
         self.assertEqual(self.journal.viva_account_id, self.account)
@@ -531,11 +667,34 @@ class TestVivaCron(VivaCommon):
         self.company.viva_client_id = 'cid'
         self.company.sudo().viva_client_secret = 'sec'
         self.journal2 = self.env['account.journal'].create({
-            'name': 'Viva Bank 2', 'type': 'bank', 'code': 'VIVA2'})
+            'name': 'Viva Bank 2', 'type': 'bank', 'code': 'VIVA2',
+            'currency_id': self.journal.currency_id.id})
         self.account2 = self.env['viva.account'].create({
             'name': 'wallet 2', 'journal_id': self.journal2.id, 'wallet_id': 'W2',
             'sync_start_date': date(2026, 1, 1)})
         self.account.sync_start_date = date(2026, 1, 1)
+
+    def test_scheduled_action_imports_and_replays_without_duplicates(self):
+        self.journal2.bank_statements_source = 'undefined'
+        cron = self.env.ref('account_online_viva.ir_cron_viva_fetch')
+        txn = {'accountTransactionId': 'CRON1', 'amount': 7.5,
+               'valueDate': '2026-03-01', 'currencyCode': 978}
+        with self.registry_test_mode(), patch(VIVA_PATH) as req:
+            req.get.return_value = _resp(None, status=204)
+            req.post.side_effect = [
+                _resp({'access_token': 'test-token', 'expires_in': 3600}), _resp([txn]),
+                _resp({'access_token': 'test-token', 'expires_in': 3600}), _resp([txn]),
+            ]
+            for _run in range(2):
+                self.assertIs(cron.method_direct_trigger(), True)
+        self.env.invalidate_all()
+        lines = self.env['account.bank.statement.line'].search([
+            ('journal_id', '=', self.journal.id), ('viva_transaction_id', '=', 'CRON1')])
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines.amount, 7.5)
+        self.assertTrue(self.account.last_successful_to)
+        self.assertFalse(self.account.last_error)
+        self.assertFalse(self.account2.last_successful_to)
 
     @mute_logger('odoo.addons.account_online_viva.models.viva_account')
     def test_one_account_failure_isolated(self):
@@ -658,12 +817,11 @@ class TestVivaManualFetch(VivaCommon):
             'group_ids': [(6, 0, [self.env.ref('base.group_user').id])]})
         # Grant the plain user wizard ACL so the in-method group check (not
         # the ACL) is what this test exercises.
-        self.env['ir.model.access'].create({
+        self.env['ir.access'].create({
             'name': 'viva.fetch.wizard test full access',
             'model_id': self.env['ir.model']._get('viva.fetch.wizard').id,
             'group_id': self.env.ref('base.group_user').id,
-            'perm_read': True, 'perm_write': True,
-            'perm_create': True, 'perm_unlink': True,
+            'operation': 'crud',
         })
         wizard = self.env['viva.fetch.wizard'].with_user(user).create({
             'viva_account_id': self.account.id,
@@ -725,14 +883,15 @@ class TestVivaSetupWizard(VivaCommon):
         self.assertEqual(len(accounts), 1, 'archived account must not be re-created')
 
     def test_discover_reuses_existing_partner_bank(self):
-        self.env['res.partner.bank'].create({
-            'acc_number': 'GR9901', 'partner_id': self.company.partner_id.id,
+        bank = self.env['res.partner.bank'].create({
+            'account_number': 'GR9901', 'partner_id': self.company.partner_id.id,
             'company_id': self.company.id})
         self._discover([{'wallet_id': 'NEWB', 'iban': 'GR9901', 'currency_code': 978,
                          'balance': 0.0, 'name': 'B'}])
         acc = self.env['viva.account'].search([('wallet_id', '=', 'NEWB')])
         self.assertEqual(len(acc), 1)
-        self.assertEqual(acc.journal_id.bank_account_id.sanitized_acc_number, 'GR9901')
+        self.assertEqual(acc.journal_id.bank_account_id, bank)
+        self.assertEqual(acc.iban, bank.account_number)
 
     def test_journal_code_avoids_archived_journal_code(self):
         archived = self.env['account.journal'].create({
@@ -753,8 +912,8 @@ class TestVivaSetupWizard(VivaCommon):
         # Wallet discovery must build the client through the shared company
         # helper (which applies the configured timeout), not construct
         # VivaClient inline.
-        self.env['ir.config_parameter'].sudo().set_param(
-            'account_online_viva.timeout', '123')
+        self.env['ir.config_parameter'].sudo().set_int(
+            'account_online_viva.timeout', 123)
         captured = []
 
         def fake_client(company):
@@ -790,17 +949,23 @@ class TestCompanyClient(VivaTransactionCase):
         self.env.company.sudo().viva_client_secret = 'sec'
 
     def test_client_uses_configured_timeout(self):
-        self.env['ir.config_parameter'].sudo().set_param(
-            'account_online_viva.timeout', '123')
+        self.env['ir.config_parameter'].sudo().set_int(
+            'account_online_viva.timeout', 123)
         client = self.env.company._viva_get_client()
         self.assertEqual(client.timeout, 123)
 
-    @mute_logger('odoo.addons.account_online_viva.models.res_company')
+    @mute_logger('odoo.addons.base.models.ir_config_parameter')
     def test_client_invalid_timeout_falls_back_to_default(self):
-        self.env['ir.config_parameter'].sudo().set_param(
+        self.env['ir.config_parameter'].sudo().set_str(
             'account_online_viva.timeout', '60s')
         client = self.env.company._viva_get_client()
         self.assertEqual(client.timeout, 60)
+
+    def test_client_nonpositive_timeout_falls_back_to_default(self):
+        for value in (0, -1):
+            with self.subTest(value=value):
+                self.env['ir.config_parameter'].sudo().set_int('account_online_viva.timeout', value)
+                self.assertEqual(self.env.company._viva_get_client().timeout, 60)
 
 
 class TestVivaJournalIntegration(VivaCommon):
@@ -816,6 +981,30 @@ class TestVivaJournalIntegration(VivaCommon):
         self.assertEqual(self.journal.viva_wallet_id, 'W1')
         self.assertEqual(self.journal.viva_last_successful_to, date(2026, 4, 1))
         self.assertEqual(self.journal.viva_last_error, 'boom')
+
+    def test_journal_search_matches_visible_active_wallet(self):
+        other = self.env['account.journal'].create({
+            'name': 'No Wallet', 'type': 'bank', 'code': 'PLAIN'})
+        journals = self.journal | other
+        for operator, value, expected in (
+            ('!=', False, self.journal),
+            ('=', False, other),
+            ('in', self.account.ids, self.journal),
+            ('not in', self.account.ids, other),
+            ('in', [False, self.account.id], journals),
+            ('ilike', 'Main wallet', self.journal),
+            ('not ilike', 'Main wallet', other),
+            ('any', [('wallet_id', '=', 'W1')], self.journal),
+        ):
+            with self.subTest(operator=operator, value=value):
+                result = journals.search([('id', 'in', journals.ids), ('viva_account_id', operator, value)])
+                self.assertEqual(result, expected)
+
+        self.assertEqual(self.journal.viva_account_id, self.account)
+        self.account.active = False
+        self.assertFalse(self.journal.viva_account_id)
+        self.assertFalse(journals.with_context(active_test=False).search([
+            ('id', 'in', journals.ids), ('viva_account_id', '!=', False)]))
 
     def test_journal_wallet_write_updates_existing_account(self):
         self.journal.viva_wallet_id = 'W1-new'
@@ -859,6 +1048,14 @@ class TestVivaJournalIntegration(VivaCommon):
         else:
             self.assertEqual(action['res_model'], 'account.bank.statement.line')
             self.assertIn(('journal_id', '=', journal.id), action['domain'])
+            views = self.env[action['res_model']].get_views(action['views'])['views']
+            for mode in ('list', 'form'):
+                with self.subTest(mode=mode):
+                    arch = etree.fromstring(views[mode]['arch'])
+                    fields = set(arch.xpath('//field/@name'))
+                    self.assertLessEqual({'date', 'amount', 'payment_ref', 'viva_transaction_id'}, fields)
+                    for operation in ('create', 'edit', 'delete'):
+                        self.assertEqual(arch.get(operation), '0')
 
     def test_setup_wizard_group_check_is_access_error(self):
         user = self.env['res.users'].create({
@@ -872,7 +1069,6 @@ class TestVivaJournalIntegration(VivaCommon):
     def test_wallet_on_journal_reactivates_archived_account(self):
         self.account.write({'last_successful_to': date(2026, 4, 1)})
         self.account.active = False
-        self.journal.invalidate_recordset(['viva_account_id', 'viva_wallet_id'])
         self.assertFalse(self.journal.viva_account_id)
         self.journal.viva_wallet_id = 'W1'
         self.assertTrue(self.account.active)
@@ -887,7 +1083,6 @@ class TestVivaJournalIntegration(VivaCommon):
         # The old wallet's watermark would skip the new wallet's history.
         self.account.write({'last_successful_to': date(2026, 4, 1)})
         self.account.active = False
-        self.journal.invalidate_recordset(['viva_account_id', 'viva_wallet_id'])
         self.journal.viva_wallet_id = 'W1-renewed'
         self.assertTrue(self.account.active)
         self.assertEqual(self.account.wallet_id, 'W1-renewed')
@@ -902,7 +1097,6 @@ class TestVivaJournalIntegration(VivaCommon):
     def test_test_connection_button_skips_save_dialog(self):
         # A dirty settings form otherwise asks Save/Discard and never runs the
         # button with the edited credentials.
-        from lxml import etree
         arch = self.env['res.config.settings'].get_views([(False, 'form')])['views']['form']['arch']
         button = etree.fromstring(arch).xpath("//button[@name='action_viva_test_connection']")
         self.assertTrue(button)
@@ -957,7 +1151,6 @@ class TestVivaJournalIntegration(VivaCommon):
     def test_empty_journal_helper_only_hidden_while_fed_by_viva(self):
         # A paused journal (Bank Feeds switched away) is a normal empty
         # journal again and gets Odoo's "connect your bank" helper back.
-        from lxml import etree
         view = self.env.ref('account.account_journal_dashboard_kanban_view')
         arch = self.env['account.journal'].get_views(
             [(view.id, 'kanban')])['views']['kanban']['arch']
@@ -1321,16 +1514,12 @@ class TestVivaGroups(VivaCommon):
         self.company.sudo().viva_client_secret = 'sec'
         self.account.sync_start_date = date(2026, 1, 1)
 
-    def _manager_without_basic(self):
-        user = self.env['res.users'].create({
-            'name': 'Mgr', 'login': 'viva_mgr_only',
-            'group_ids': [(6, 0, [self.env.ref('account.group_account_manager').id])]})
-        if user.has_group('account.group_account_basic'):
-            self.skipTest('group_account_manager implies basic on this edition')
-        return user
+    def _manager(self):
+        # Assign only Manager. Enterprise implies Basic, Community does not.
+        return new_test_user(self.env, login='viva_mgr_only', groups='account.group_account_manager')
 
-    def test_manager_without_basic_can_fetch_now(self):
-        user = self._manager_without_basic()
+    def test_manager_can_fetch_now(self):
+        user = self._manager()
         client = MagicMock()
         client.search_transactions.return_value = [
             {'accountTransactionId': 'G1', 'amount': -1.0, 'valueDate': '2026-03-01',
@@ -1340,8 +1529,8 @@ class TestVivaGroups(VivaCommon):
         self.assertTrue(self.env['account.bank.statement.line'].search_count(
             [('viva_transaction_id', '=', 'G1')]))
 
-    def test_manager_without_basic_can_use_wizard(self):
-        user = self._manager_without_basic()
+    def test_manager_can_use_wizard(self):
+        user = self._manager()
         wizard = self.env['viva.fetch.wizard'].with_user(user).create({
             'viva_account_id': self.account.id,
             'date_from': date(2026, 2, 1), 'date_to': date(2026, 2, 28)})

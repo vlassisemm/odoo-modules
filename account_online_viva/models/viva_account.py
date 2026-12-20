@@ -105,7 +105,7 @@ class VivaAccount(models.Model):
         check_company=True,
         domain="[('type', '=', 'bank'), ('company_id', '=', company_id)]")
     wallet_id = fields.Char(required=True, help='Viva WalletId polled for transactions')
-    iban = fields.Char(related='journal_id.bank_account_id.acc_number')
+    iban = fields.Char(related='journal_id.bank_account_id.account_number')
     currency_id = fields.Many2one(related='journal_id.currency_id')
     sync_start_date = fields.Date(
         string='Earliest Import Date',
@@ -590,6 +590,7 @@ class VivaAccount(models.Model):
         if not (self.env.su or user.has_group('account.group_account_basic')
                 or user.has_group('account.group_account_manager')):
             raise AccessError(_('You are not allowed to fetch Viva transactions.'))
+        self.check_access('read')
 
     def action_viva_fetch_now(self):
         self.ensure_one()
@@ -634,7 +635,7 @@ class VivaAccount(models.Model):
         safe)."""
         if not self.env.su and not self.env.user.has_group('account.group_account_manager'):
             raise AccessError(_('Only accounting managers can reset a Viva sync.'))
-        self.sudo().write({'last_successful_to': False, 'last_error': False})
+        self.write({'last_successful_to': False, 'last_error': False})
         for account in self.sudo():
             account.message_post(
                 body=_('Viva sync reset: the next fetch restarts from %s.',
@@ -658,12 +659,16 @@ class VivaAccount(models.Model):
             # Enterprise (account_accountant): the bank reconciliation widget,
             # exactly where the native "Fetch Transactions" lands.
             return journal.action_open_reconcile()
-        # Community: the journal's statement lines.
+        # Community's auto-generated list only shows the entry number.
         return {
             'type': 'ir.actions.act_window',
             'name': _('Bank Transactions'),
             'res_model': 'account.bank.statement.line',
             'view_mode': 'list,form',
+            'views': [
+                (self.env.ref('account_online_viva.viva_transaction_list').id, 'list'),
+                (self.env.ref('account_online_viva.viva_transaction_form').id, 'form'),
+            ],
             'domain': [('journal_id', '=', journal.id)],
             'context': {'create': False, 'default_journal_id': journal.id},
         }

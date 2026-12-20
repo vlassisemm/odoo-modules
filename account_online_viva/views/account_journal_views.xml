@@ -2,13 +2,16 @@
 <!-- Copyright 2026 Vlassis Emmanouil -->
 <!-- License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
 <odoo>
-    <!-- Mirrors how Odoo's own online synchronization extends the journal form:
-         the Viva settings live under "Bank Feeds"; actions are on the dashboard card. -->
+    <!-- Mirror the native online synchronization settings under Bank Feeds. -->
     <record id="view_account_journal_form_viva" model="ir.ui.view">
         <field name="name">account.journal.form.viva</field>
         <field name="model">account.journal</field>
         <field name="inherit_id" ref="account.view_account_journal_form"/>
         <field name="arch" type="xml">
+            <!-- On Community an accounting manager does not inherit Basic. -->
+            <xpath expr="//group[@name='bank_account_number']/field[@name='bank_statements_source']" position="attributes">
+                <attribute name="groups" add="account.group_account_manager" separator=","/>
+            </xpath>
             <xpath expr="//group[@name='bank_account_number']" position="inside">
                 <field name="viva_account_id" invisible="1"/>
                 <field name="viva_last_error" invisible="1"/>
@@ -21,8 +24,22 @@
                 <field name="viva_last_successful_to"
                        invisible="bank_statements_source != 'viva' or not viva_account_id"/>
                 <div class="text-danger" colspan="2"
+                     groups="account.group_account_basic,account.group_account_manager"
                      invisible="bank_statements_source != 'viva' or not viva_last_error">
-                    <i class="fa fa-exclamation-triangle me-1" title="Last fetch failed"/><field name="viva_last_error" nolabel="1" readonly="1" class="d-inline"/>
+                    <i class="oi me-1" data-icon="warning" title="Last fetch failed"/>
+                    <field name="viva_last_error" nolabel="1" readonly="1" class="d-inline"/>
+                </div>
+                <!-- Only managers who lack the dashboard need actions here. -->
+                <div class="d-flex flex-wrap gap-3" colspan="2"
+                     groups="account.group_account_manager,!account.group_account_basic"
+                     invisible="bank_statements_source != 'viva' or not viva_account_id">
+                    <button name="action_viva_fetch_now" type="object" class="btn-link"
+                            string="Fetch Transactions"/>
+                    <button name="action_viva_fetch_range" type="object" class="btn-link"
+                            string="Fetch Date Range"/>
+                    <button name="action_viva_reset_sync" type="object" class="btn-link"
+                            string="Reset Sync" invisible="not viva_last_successful_to and not viva_last_error"
+                            confirm="The next fetch will restart from the earliest import date. Already imported transactions are never duplicated. Continue?"/>
                 </div>
             </xpath>
         </field>

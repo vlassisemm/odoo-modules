@@ -16,7 +16,7 @@
                 <field name="last_successful_to"/>
                 <field name="last_error" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company"/>
-                <button name="action_viva_fetch_now" type="object" icon="fa-refresh"
+                <button name="action_viva_fetch_now" type="object" icon="refresh"
                         title="Fetch Transactions" groups="account.group_account_basic,account.group_account_manager"/>
             </list>
         </field>
@@ -64,7 +64,7 @@
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_viva_open_journal" type="object"
-                                class="oe_stat_button" icon="fa-university">
+                                class="oe_stat_button" icon="account_balance">
                             <div class="o_stat_info">
                                 <span class="o_stat_value"><field name="journal_id" readonly="1"/></span>
                                 <span class="o_stat_text">Journal</span>

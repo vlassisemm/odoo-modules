@@ -98,10 +98,10 @@ class VivaSetupWizard(models.TransientModel):
         if currency:
             vals['currency_id'] = currency.id
         if wallet.get('iban'):
-            # Core's create() routes bank_acc_number through
+            # Core's create() routes bank_account_number through
             # res.partner.bank._find_or_create_bank_account: no duplicate
             # res.partner.bank rows for an already-registered IBAN. sudo():
             # creating res.partner.bank needs base.group_partner_manager,
             # which accounting managers do not necessarily have.
-            vals['bank_acc_number'] = wallet['iban']
+            vals['bank_account_number'] = wallet['iban']
         return self.env['account.journal'].sudo().create(vals)

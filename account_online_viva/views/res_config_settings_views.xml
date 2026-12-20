@@ -32,7 +32,7 @@
                     </div>
                     <div class="mt8">
                         <button name="action_viva_test_connection" type="object"
-                                string="Test Connection" icon="oi-arrow-right" class="btn-link"
+                                string="Test Connection" icon="east" class="btn-link"
                                 groups="account.group_account_manager" noSaveDialog="true"/>
                     </div>
                 </setting>

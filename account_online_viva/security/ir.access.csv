@@ -1,0 +1,9 @@
+id,name,model_id,group_id/id,operation,domain
+access_viva_account_user,viva.account.user,viva.account,account.group_account_basic,r,
+access_viva_account_manager,viva.account.manager,viva.account,account.group_account_manager,crud,
+viva_account_company_rule,viva.account multi-company,viva.account,,crud,"[('company_id', 'in', company_ids)]"
+access_viva_setup_wizard,viva.setup.wizard,viva.setup.wizard,account.group_account_manager,crud,
+viva_setup_wizard_rule,Viva setup by creator and company,viva.setup.wizard,,crud,"[('create_uid', '=', user.id), ('company_id', 'in', company_ids)]"
+access_viva_fetch_wizard,viva.fetch.wizard,viva.fetch.wizard,account.group_account_basic,crud,
+access_viva_fetch_wizard_manager,viva.fetch.wizard.manager,viva.fetch.wizard,account.group_account_manager,crud,
+viva_fetch_wizard_rule,Viva fetch by creator and company,viva.fetch.wizard,,crud,"[('create_uid', '=', user.id), ('viva_account_id.company_id', 'in', company_ids)]"

@@ -2,42 +2,54 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.fields import Domain
+
+VIVA_GROUPS = 'account.group_account_basic,account.group_account_manager'
 
 
 class AccountJournal(models.Model):
     _inherit = 'account.journal'
 
+    # The inverse relation lets Odoo invalidate the journal when a wallet is
+    # created, archived or moved. UNIQUE(journal_id) limits it to one record.
+    viva_account_ids = fields.One2many(
+        'viva.account', 'journal_id', string='Viva Accounts', readonly=True, groups=VIVA_GROUPS)
     viva_account_id = fields.Many2one(
         'viva.account', compute='_compute_viva_account_id',
-        search='_search_viva_account_id', string='Viva Account', compute_sudo=True)
+        search='_search_viva_account_id', string='Viva Account', groups=VIVA_GROUPS)
     # Surfaced on the journal form / dashboard so a Viva-fed journal is
     # configured and monitored where Odoo's own bank feeds are: on the journal.
     viva_wallet_id = fields.Char(
         string='Viva Wallet', compute='_compute_viva_wallet_id',
-        inverse='_inverse_viva_wallet_id', compute_sudo=True,
+        inverse='_inverse_viva_wallet_id', groups=VIVA_GROUPS,
         help='Viva WalletId polled for transactions. Setting it on a journal '
              'without a Viva account creates one.')
     viva_sync_start_date = fields.Date(
-        related='viva_account_id.sync_start_date', readonly=False)
+        related='viva_account_id.sync_start_date', readonly=False,
+        groups=VIVA_GROUPS, compute_sudo=False)
     viva_last_successful_to = fields.Date(
-        related='viva_account_id.last_successful_to')
-    viva_last_error = fields.Text(related='viva_account_id.last_error')
+        related='viva_account_id.last_successful_to', groups=VIVA_GROUPS, compute_sudo=False)
+    viva_last_error = fields.Text(
+        related='viva_account_id.last_error', groups=VIVA_GROUPS, compute_sudo=False)
 
+    # A branch may see its parent's journal without access to the parent's wallet.
+    @api.depends('viva_account_ids.active')
+    @api.depends_context('uid', 'allowed_company_ids')
     def _compute_viva_account_id(self):
-        accounts = self.env['viva.account'].search([('journal_id', 'in', self.ids)])
-        by_journal = {a.journal_id.id: a for a in accounts}
         for journal in self:
-            journal.viva_account_id = by_journal.get(journal.id, False)
+            journal.viva_account_id = journal.viva_account_ids.filtered('active')
 
     def _search_viva_account_id(self, operator, value):
-        VivaAccount = self.env['viva.account'].sudo()
-        if operator in ('=', '!=', 'in', 'not in') and not value or (
-                isinstance(value, (list, tuple)) and set(value) <= {False}):
-            # "has (no) Viva account"
-            linked = VivaAccount.search([]).journal_id.ids
-            return [('id', 'in' if operator in ('!=', 'not in') else 'not in', linked)]
-        accounts = VivaAccount.search([('id', operator, value)])
-        return [('id', 'in', accounts.journal_id.ids)]
+        active = Domain('active', '=', True)
+        if operator in ('any', 'not any'):
+            return Domain('viva_account_ids', operator, active & Domain(value))
+        if operator not in ('in', 'not in'):
+            return NotImplemented
+        # Use "any" so the wallet access rules also apply to journal searches.
+        matches = Domain('viva_account_ids', 'any', active & Domain('id', 'in', value))
+        if False in value:
+            matches |= Domain('viva_account_ids', 'not any', active)
+        return matches if operator == 'in' else ~matches
 
     @api.depends('viva_account_id.wallet_id')
     def _compute_viva_wallet_id(self):
@@ -69,12 +81,9 @@ class AccountJournal(models.Model):
                         'journal_id': journal.id,
                         'wallet_id': journal.viva_wallet_id,
                     })
-                journal.invalidate_recordset(['viva_account_id'])
 
-    def __get_bank_statements_available_sources(self):
-        rslt = super(AccountJournal, self).__get_bank_statements_available_sources()
-        rslt.append(('viva', _('Viva.com')))
-        return rslt
+    def _get_bank_statements_available_sources(self):
+        return [*super()._get_bank_statements_available_sources(), ('viva', _('Viva.com'))]
 
     def _viva_require_account(self):
         self.ensure_one()
